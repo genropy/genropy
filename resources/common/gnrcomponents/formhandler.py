@@ -375,7 +375,7 @@ class FormHandler(BaseComponent):
             pane.lightbutton(_class='iconbox magnifier',action='SET #FORM.controller.temp.selectorVisible=true;',
                         hidden='^#FORM.controller.temp.selectorVisible')
         box = pane.div(margin_top='2px',hidden=False if alwaysVisible else '^#FORM.controller.temp.selectorVisible?=!#v')
-        dbselect_pars = dict(width='12em',_class='th_linker',rounded=8,padding_left='8px')
+        dbselect_pars = dict(width='12em',rounded=8,padding_left='8px')
         dbselect_pars.update(pars)
         if alwaysVisible:
             box = box.formbuilder(border_spacing=0)
