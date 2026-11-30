@@ -1288,6 +1288,18 @@ class TableBase(object):
                                     subgroup_df=subgroup_df)
         return querable.digest('#a')
 
+    def df_getBaseTemplatePath(self, fieldpath):
+        """Return the path of the ``base`` summary template of a dynamic-fields column.
+
+        :param fieldpath: path of the column from this table, also through relations
+                          (e.g. ``details`` or ``@product_id.details``)
+        :returns: the path of the template text, relative to a record of this table,
+                  or ``None`` when the column has no ``subfields``"""
+        df_field = self.column(fieldpath).attributes.get('subfields')
+        if not df_field:
+            return None
+        relation_path = fieldpath.rpartition('.')[0]
+        return '.'.join(p for p in (relation_path, f'@{df_field}.df_custom_templates.base.tpl') if p)
 
     def df_getFieldsRows(self,pkey=None,**kwargs):
         if self.column('df_fields') is None:
