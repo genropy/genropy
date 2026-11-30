@@ -8,7 +8,7 @@ const vm = require('node:vm');
 // editor palette, built by remote()) was rebuilt: the first widget was then initialized
 // detached, Jodit threw on its missing iframe document and the live one stayed empty.
 function createContext(joditMake) {
-    const context = {console, File: function() {}, gnr: {}, Jodit: {make: joditMake}};
+    const context = {console, File: function() {}, gnr: {}, Jodit: {make: joditMake, defaultOptions: {iframeStyle: ''}}};
     context.genro = {locale: () => 'it-IT', getFromStorage: () => ({}), _pageLocals: {},
                      dev: {isConnectionLost: () => true}, dom: {isStyleAttr: () => false}};
     context.document = {createElement: () => ({})};
