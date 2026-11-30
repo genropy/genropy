@@ -133,7 +133,8 @@ dojo.declare("gnr.GnrDomHandler", null, {
         e.type = "text/javascript";
         e.onload = function(){
             that._loadedJs[url] = 'loaded';
-            for(var i = 0; i < queue.length; i++){ queue[i](); }
+            // each caller on its own: a callback that throws must not starve the others
+            for(var i = 0; i < queue.length; i++){ genro.safetry(queue[i]); }
         };
         document.getElementsByTagName("head")[0].appendChild(e);
     },
