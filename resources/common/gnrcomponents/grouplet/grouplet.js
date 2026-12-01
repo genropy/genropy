@@ -45,15 +45,26 @@ var gnr_grouplet = {
         // record it reloads nothing, so no load consumes wizard_saved_pkey.
         var mainForm = frameNode.form;
         var inserting = false;
+        var savingRecord = null;
         if (!isLast && mainForm && currentNode && this._wizardSavesOn(frameNode, currentNode.label)) {
             var isNew = mainForm.isNewRecord();
-            var clearMark = isNew ? null : function() {
-                frameNode.setRelativeData('.wizard_saved_pkey', null);
-            };
+            // A saved record enters the next step when its save is done, so the
+            // step is built on what was saved; a failed save stays on the step.
+            var savedCb = null;
+            if (!isNew) {
+                savingRecord = {done: false, published: false};
+                savedCb = function() {
+                    frameNode.setRelativeData('.wizard_saved_pkey', null);
+                    savingRecord.done = true;
+                    if (savingRecord.published) {
+                        frameNode.setRelativeData('.step_index', idx + 1);
+                    }
+                };
+            }
             // An insert reloads the form with its pkey, and that load aborts the
             // step form (genro_frm.js, parentForm onLoaded): the screen stays
             // locked until the reload, which enters the next step itself.
-            var saving = mainForm.lazySave(clearMark, isNew ? {waitingStatus: true} : null);
+            var saving = mainForm.lazySave(savedCb, isNew ? {waitingStatus: true} : null);
             inserting = isNew && saving instanceof dojo.Deferred;
         }
         if (currentNode) {
@@ -64,6 +75,11 @@ var gnr_grouplet = {
             genro.publish(frameCode + '_complete');
         } else if (inserting) {
             frameNode.setRelativeData('.wizard_pending_index', idx + 1);
+        } else if (savingRecord) {
+            savingRecord.published = true;
+            if (savingRecord.done) {
+                frameNode.setRelativeData('.step_index', idx + 1);
+            }
         } else {
             frameNode.setRelativeData('.step_index', idx + 1);
         }

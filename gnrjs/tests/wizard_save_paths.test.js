@@ -448,3 +448,65 @@ test('Confirm saves a changed step first and confirms on its reload', () => {
     assert.equal(blocked.main.saved.length, 0);
     assert.equal(blockedContext.genro.published[0].topic, 'floating_message');
 });
+
+function createAdvance(context, {isNew = false, saveOnNext = true, lazySave} = {}) {
+    const events = [];
+    const frameData = {step_index: 0, wizard_saved_pkey: 'PK1', wizard_save_on_next: saveOnNext,
+                       wizard_steps: new context.gnr.GnrBag()};
+    for (const label of ['one', 'two', 'three']) frameData.wizard_steps.setItem(label, null, {code: label});
+    const form = {isNewRecord: () => isNew, getFormData: () => new context.gnr.GnrBag(), lazySave};
+    context.genro.getFrameNode = () => ({
+        form,
+        getRelativeData: p => frameData[p.slice(1)],
+        setRelativeData: (p, v) => { frameData[p.slice(1)] = v; events.push('set ' + p.slice(1)); }
+    });
+    context.genro.publish = topic => events.push('publish ' + topic);
+    vm.runInContext('gnr_grouplet', context).wizardStepForward('wiz');
+    return {frameData, events};
+}
+
+test('a saved record enters the next step only when its save is done', () => {
+    const context = createContext();
+    let savedCb;
+    const {frameData, events} = createAdvance(context, {
+        lazySave: cb => { savedCb = cb; return new context.dojo.Deferred(); }
+    });
+    assert.equal(frameData.step_index, 0);
+    assert.ok(events.includes('publish wiz_step_complete'));
+    savedCb();
+    assert.equal(frameData.step_index, 1);
+    assert.equal(frameData.wizard_saved_pkey, null);
+});
+
+test('a saved record whose save fails stays on the step', () => {
+    const context = createContext();
+    const {frameData} = createAdvance(context, {lazySave: () => new context.dojo.Deferred()});
+    assert.equal(frameData.step_index, 0);
+    assert.equal(frameData.wizard_pending_index, undefined);
+});
+
+test('a saved record with nothing to save enters the next step at once, after step_complete', () => {
+    const context = createContext();
+    const {frameData, events} = createAdvance(context, {lazySave: cb => { cb(); }});
+    assert.equal(frameData.step_index, 1);
+    assert.ok(events.indexOf('publish wiz_step_complete') < events.lastIndexOf('set step_index'));
+});
+
+test('an insert still waits for its reload to enter the next step', () => {
+    const context = createContext();
+    let savedCb = 'unset';
+    const {frameData} = createAdvance(context, {
+        isNew: true, lazySave: cb => { savedCb = cb; return new context.dojo.Deferred(); }
+    });
+    assert.equal(savedCb, null);
+    assert.equal(frameData.step_index, 0);
+    assert.equal(frameData.wizard_pending_index, 1);
+});
+
+test('a step that does not save enters the next step at once', () => {
+    const context = createContext();
+    const {frameData} = createAdvance(context, {
+        saveOnNext: 'three', lazySave: () => assert.fail('the step does not save')
+    });
+    assert.equal(frameData.step_index, 1);
+});
