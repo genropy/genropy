@@ -337,7 +337,7 @@ function initializeWith(sourceEditor, attr) {
     const sourceNode = makeSourceNode('');
     sourceNode.domNode = widget;
     handler.initialize(widget, joditAttrs, sourceNode);
-    return made.sourceEditor;
+    return made;
 }
 
 function initializeEditor(value, parentWidget, attr) {
