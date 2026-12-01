@@ -19,6 +19,7 @@ from gnr.core.gnrdict import dictExtract
 from gnr.lib.gnrheif import HEIF_EXTENSIONS, heif_storage_path, is_heif_path
 from gnr.app import logger
 from gnr.sql.gnrsql_exceptions import NotMatchingModelError
+from gnr.sql.gnrsqlmodel import AliasColumnWrapper
 from gnr.app.gnrsqltable_proxy.selection import SelectionProxy
 
 mimetypes.init() # Required for python 2.6 (fixes a multithread bug)
@@ -1294,11 +1295,15 @@ class TableBase(object):
         :param fieldpath: path of the column from this table, also through relations
                           (e.g. ``details`` or ``@product_id.details``)
         :returns: the path of the template text, relative to a record of this table,
-                  or ``None`` when the column has no ``subfields``"""
-        df_field = self.column(fieldpath).attributes.get('subfields')
+                  or ``None`` when the column has no ``subfields`` or is not a column"""
+        col = self.column(fieldpath)
+        df_field = col.attributes.get('subfields') if col is not None else None
         if not df_field:
             return None
         relation_path = fieldpath.rpartition('.')[0]
+        if isinstance(col, AliasColumnWrapper):
+            # the alias resolves on a related table: its own relation path leads there
+            relation_path = '.'.join(p for p in (relation_path, col.relation_path.rpartition('.')[0]) if p)
         return '.'.join(p for p in (relation_path, f'@{df_field}.df_custom_templates.base.tpl') if p)
 
     def df_getFieldsRows(self,pkey=None,**kwargs):

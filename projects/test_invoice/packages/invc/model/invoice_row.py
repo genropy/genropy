@@ -21,6 +21,9 @@ class Table(object):
         tbl.aliasColumn('product_name',
                         relation_path='@product_id.description',
                         name_long='Product Name')
+        tbl.aliasColumn('product_details',
+                        relation_path='@product_id.details',
+                        name_long='Product details')
         tbl.aliasColumn('customer_state',
                         relation_path='@invoice_id.@customer_id.@state.name',
                         name_long='Customer State')

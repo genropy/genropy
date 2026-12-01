@@ -15,8 +15,18 @@ from gnr.core.gnrbag import Bag
 from gnr.core.gnrlang import gnrImport
 from gnr.core.gnrstring import templateReplace
 
+from core.common import BaseGnrTest
+
 TPLEDITOR_PATH = os.path.join(os.path.dirname(__file__), '..', '..', '..',
                               'resources', 'common', 'gnrcomponents', 'tpleditor.py')
+
+
+def setup_module(module):
+    BaseGnrTest.setup_class()
+
+
+def teardown_module(module):
+    BaseGnrTest.teardown_class()
 
 
 class EditorPage:
@@ -75,7 +85,8 @@ def set_templates(db_sqlite, product):
 
 
 def render(db, table, pkey, compiled):
-    record = db.table(table).recordAs(pkey)
+    record = db.table(table).record(pkey=pkey, virtual_columns=compiled.getItem('main?virtual_columns')
+                                    ).output('bag')
     return templateReplace(compiled, record, safeMode=True, noneIsBlank=False, locale='en-US',
                            formats=compiled.getItem('main?formats'),
                            masks=compiled.getItem('main?masks'),
@@ -100,6 +111,13 @@ class TestBaseTemplatePath:
 
     def test_column_without_subfields(self, db_sqlite):
         assert db_sqlite.table('invc.product').df_getBaseTemplatePath('description') is None
+
+    def test_alias_column(self, db_sqlite):
+        path = db_sqlite.table('invc.invoice_row').df_getBaseTemplatePath('product_details')
+        assert path == '@product_id.@product_type_id.df_custom_templates.base.tpl'
+
+    def test_not_a_column(self, db_sqlite):
+        assert db_sqlite.table('invc.product').df_getBaseTemplatePath('no_such_column') is None
 
 
 class TestBaseTemplateInPrint:
