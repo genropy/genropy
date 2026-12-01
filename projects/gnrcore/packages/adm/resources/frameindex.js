@@ -116,6 +116,10 @@ dojo.declare("gnr.FramedIndexManager", null, {
         if(kw.nonGenroContent){
             iframeattr.nonGenroContent = true;
         }
+        if(kw.externalSite || kw.nonGenroContent){
+            // cross-origin content gets fullscreen only if every ancestor frame delegates it
+            iframeattr.allow = 'fullscreen';
+        }
         if(kw.subtab){
             iframePageName = rootPageName;
             pane_kw = {_lazyBuild:true,overflow:'hidden',title:kw.title,pageName:rootPageName};
