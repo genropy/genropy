@@ -5,7 +5,7 @@ command line uses against the daemon, so what is written is what the ping reads.
 """
 
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -74,7 +74,7 @@ def test_cancel_without_announcement():
 
 
 def test_past_deadline_keeps_zero_for_the_grace_period():
-    deadline = datetime.now()
+    deadline = datetime.now(timezone.utc)
     entry = dict(deadline=deadline, reason='late')
     for elapsed in (0, 1, SHUTDOWN_GRACE_SECONDS - 1):
         notice = shutdown_notice(entry, now=deadline + timedelta(seconds=elapsed))
@@ -83,10 +83,25 @@ def test_past_deadline_keeps_zero_for_the_grace_period():
 
 
 def test_expired_announcement_is_ignored():
-    deadline = datetime.now()
+    deadline = datetime.now(timezone.utc)
     entry = dict(deadline=deadline, reason='stale')
     assert shutdown_notice(entry, now=deadline + timedelta(seconds=SHUTDOWN_GRACE_SECONDS)) is None
     assert shutdown_notice(entry, now=deadline + timedelta(days=1)) is None
+
+
+def test_deadline_is_utc_and_compared_across_offsets():
+    store = _global_store()
+    deadline = announce_shutdown(store, 300, 'Upgrading the application')
+    assert deadline.utcoffset() == timedelta(0)
+    entry = store.getItem(SHUTDOWN_KEY)
+    now = (deadline - timedelta(seconds=90)).astimezone(timezone(timedelta(hours=2)))
+    assert shutdown_notice(entry, now=now) == dict(reason='Upgrading the application', seconds_left=90)
+
+
+def test_naive_leftover_is_ignored():
+    entry = dict(deadline=datetime.now() + timedelta(seconds=300), reason='before the UTC deadline')
+    assert shutdown_notice(entry) is None
+    assert _cancel_stored(entry) is False
 
 
 def _cancel_stored(entry):
