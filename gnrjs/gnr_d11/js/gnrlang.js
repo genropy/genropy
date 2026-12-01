@@ -440,7 +440,8 @@ function dataTemplate(str, data, path, showAlways,kw) {
                                             subval.push(dataTemplate(subtpl, vl));
                                         });
                                         value = subval.join('');
-                                    }else if(as_name in df_templates){
+                                    }else if(as_name in df_templates && data.getItem(df_templates[as_name])){
+                                        //an empty summary template (e.g. the default 'base') leaves the generic formatting
                                         value = dataTemplate(data.getItem(df_templates[as_name]),value);
                                     }else{
                                         value = genro.safeHtmlContent(value.getFormattedValue());
