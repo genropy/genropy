@@ -126,7 +126,7 @@ class GnrCustomWebPage(object):
         return [r['url'] for r in links if group_code and r['group_code'] == group_code], others
 
     def docUrl(self, address, **kwargs):
-        return '/sys/ep_doc?%s' % urlencode(dict(address=address, **kwargs))
+        return '%s?%s' % (self.site.pkg_page_url('sys', 'ep_doc'), urlencode(dict(address=address, **kwargs)))
 
     def _json(self, data):
         self.response.content_type = 'application/json'
