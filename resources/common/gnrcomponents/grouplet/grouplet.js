@@ -50,14 +50,23 @@ var gnr_grouplet = {
             var isNew = mainForm.isNewRecord();
             // A saved record enters the next step when its save is done, so the
             // step is built on what was saved; a failed save stays on the step.
+            // The UI stays live during the save: a step or record changed
+            // meanwhile is not overridden.
             var savedCb = null;
             if (!isNew) {
+                var savingPkey = mainForm.getCurrentPkey();
                 savingRecord = {done: false, published: false};
+                savingRecord.advance = function() {
+                    if (frameNode.getRelativeData('.step_index') === idx
+                            && mainForm.getCurrentPkey() == savingPkey) {
+                        frameNode.setRelativeData('.step_index', idx + 1);
+                    }
+                };
                 savedCb = function() {
                     frameNode.setRelativeData('.wizard_saved_pkey', null);
                     savingRecord.done = true;
                     if (savingRecord.published) {
-                        frameNode.setRelativeData('.step_index', idx + 1);
+                        savingRecord.advance();
                     }
                 };
             }
@@ -78,7 +87,7 @@ var gnr_grouplet = {
         } else if (savingRecord) {
             savingRecord.published = true;
             if (savingRecord.done) {
-                frameNode.setRelativeData('.step_index', idx + 1);
+                savingRecord.advance();
             }
         } else {
             frameNode.setRelativeData('.step_index', idx + 1);

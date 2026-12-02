@@ -454,7 +454,8 @@ function createAdvance(context, {isNew = false, saveOnNext = true, lazySave} = {
     const frameData = {step_index: 0, wizard_saved_pkey: 'PK1', wizard_save_on_next: saveOnNext,
                        wizard_steps: new context.gnr.GnrBag()};
     for (const label of ['one', 'two', 'three']) frameData.wizard_steps.setItem(label, null, {code: label});
-    const form = {isNewRecord: () => isNew, getFormData: () => new context.gnr.GnrBag(), lazySave};
+    const form = {isNewRecord: () => isNew, getFormData: () => new context.gnr.GnrBag(), lazySave,
+                  pkey: 'PK1', getCurrentPkey() { return this.pkey; }};
     context.genro.getFrameNode = () => ({
         form,
         getRelativeData: p => frameData[p.slice(1)],
@@ -462,7 +463,7 @@ function createAdvance(context, {isNew = false, saveOnNext = true, lazySave} = {
     });
     context.genro.publish = topic => events.push('publish ' + topic);
     vm.runInContext('gnr_grouplet', context).wizardStepForward('wiz');
-    return {frameData, events};
+    return {frameData, events, form};
 }
 
 test('a saved record enters the next step only when its save is done', () => {
@@ -476,6 +477,28 @@ test('a saved record enters the next step only when its save is done', () => {
     savedCb();
     assert.equal(frameData.step_index, 1);
     assert.equal(frameData.wizard_saved_pkey, null);
+});
+
+test('a step changed while the save is pending is not overridden', () => {
+    const context = createContext();
+    let savedCb;
+    const {frameData} = createAdvance(context, {
+        lazySave: cb => { savedCb = cb; return new context.dojo.Deferred(); }
+    });
+    frameData.step_index = 2;
+    savedCb();
+    assert.equal(frameData.step_index, 2);
+});
+
+test('another record loaded while the save is pending is not advanced', () => {
+    const context = createContext();
+    let savedCb;
+    const {frameData, form} = createAdvance(context, {
+        lazySave: cb => { savedCb = cb; return new context.dojo.Deferred(); }
+    });
+    form.pkey = 'PK2';
+    savedCb();
+    assert.equal(frameData.step_index, 0);
 });
 
 test('a saved record whose save fails stays on the step', () => {
