@@ -171,10 +171,22 @@ def _star_model(db):
     kind.column('description', dtype='A')
     kind.column('kind_class', dtype='A', size=':10').relation(
         'hosting.kind_class.code', mode='foreignkey')
+    for tblname, inStartupData in (('unit', True), ('note', False)):
+        tbl = pkg.table(tblname, pkey='code', multidb=True, inStartupData=inStartupData)
+        tbl.column('code', dtype='A', size=':10')
+        tbl.column('__multidb_default_subscribed', dtype='B')
+        tbl.column('kind_class', dtype='A', size=':10').relation(
+            'hosting.kind_class.code', mode='foreignkey')
     subscription = db.model.src.package('multidb', sqlschema='multidb').table('subscription', pkey='id')
     subscription.column('id', dtype='A', size=':22')
     subscription.column('tablename', dtype='A')
     subscription.column('dbstore', dtype='A')
+
+
+class _StartupDataFlag:
+    # Stands in for GnrDboTable.isInStartupData, which the plain test tables lack.
+    def isInStartupData(self):
+        return bool(self.attributes.get('inStartupData'))
 
 
 @pytest.fixture
@@ -185,8 +197,9 @@ def star_db(pg_config, tmp_path):
         db.application.packages = {'multidb': None}
         instanceMixin(db.table('multidb.subscription'),
                       _multidb_module('model/subscription.py', 'provisioning_subscription').Table)
-        for tblname in ('hosting.kind_class', 'hosting.kind'):
+        for tblname in ('hosting.kind_class', 'hosting.kind', 'hosting.unit', 'hosting.note'):
             instanceMixin(db.table(tblname), main.MultidbTable)
+            instanceMixin(db.table(tblname), _StartupDataFlag)
         yield db, children, main
 
 
@@ -392,7 +405,7 @@ def _activate_with_star_rows(db, children):
     return name
 
 
-def test_uninitialised_store_is_not_a_star_sync_target(star_db):
+def test_uninitialised_store_is_not_a_star_sync_target(star_db, caplog):
     db, children, main = star_db
     name = _activate_with_star_rows(db, children)
     assert name in db.dbstores
@@ -407,6 +420,27 @@ def test_uninitialised_store_is_not_a_star_sync_target(star_db):
     with db.tempEnv(storename=name):
         assert kind.query().count() == 0
         assert db.table('hosting.kind_class').query().count() == 0
+    assert 'waiting for their startup data' in caplog.text
+
+
+def test_uninitialised_store_skips_default_subscribed_startup_rows(star_db):
+    db, children, main = star_db
+    name = _activate_with_star_rows(db, children)
+    # The row reaches the store with multidb_setStartupData; syncing it now
+    # would violate the foreign key towards the still empty hosting.kind_class.
+    db.table('hosting.unit').insert(dict(code='U1', kind_class='CONT', __multidb_default_subscribed=True))
+    db.commit()
+    with db.tempEnv(storename=name):
+        assert db.table('hosting.unit').query().count() == 0
+
+
+def test_default_subscribed_rows_outside_startup_data_reach_uninitialised_store(star_db):
+    db, children, main = star_db
+    name = _activate_with_star_rows(db, children)
+    # multidb_setStartupData does not copy this table, so the sync stays the
+    # only way in; a foreign key towards an empty '*' table would still fail.
+    note = db.table('hosting.note')
+    assert note.getSubscribedStores(dict(code='N1', __multidb_default_subscribed=True)) == [name]
 
 
 def test_initialised_store_receives_star_sync(star_db):
@@ -422,8 +456,11 @@ def test_initialised_store_receives_star_sync(star_db):
     db.table('hosting.kind_class').insert(dict(code='EXTRA'))
     db.table('hosting.kind').insert(dict(code='EX', kind_class='EXTRA', description='synced'))
     db.commit()
+    db.table('hosting.unit').insert(dict(code='U2', kind_class='EXTRA', __multidb_default_subscribed=True))
+    db.commit()
     with db.tempEnv(storename=name):
         assert db.table('hosting.kind').record(pkey='EX').output('dict')['description'] == 'synced'
+        assert db.table('hosting.unit').query().count() == 1
 
 
 def test_store_published_before_provisioning_stays_a_star_target(star_db):

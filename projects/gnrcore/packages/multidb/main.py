@@ -550,10 +550,16 @@ class MultidbTable(object):
         if multidb=='one':
             store = self.multidb_getForcedStore(record)
             return [store] if store else []
-        elif multidb == '*':
-            return startupDataStores(self.db)
-        elif record.get('__multidb_default_subscribed'):
-            return list(self.db.dbstores.keys())
+        elif multidb == '*' or record.get('__multidb_default_subscribed'):
+            stores = list(self.db.dbstores.keys())
+            if multidb != '*' and not self.db.table(self.db.storetable).multidb_isStartupDataTable(self):
+                return stores
+            synced = startupDataStores(self.db)
+            skipped = [name for name in stores if name not in synced]
+            if skipped:
+                logger.warning('Stores %s are waiting for their startup data: skipping sync of %s, pkey %s',
+                               ','.join(skipped), self.fullname, record.get(self.pkey))
+            return synced
         elif multidb is True:
             tablename = self.fullname
             tblsub = self.db.table('multidb.subscription')
