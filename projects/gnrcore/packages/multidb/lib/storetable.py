@@ -155,6 +155,7 @@ class StoreTable(GnrDboTable):
         record['startup_data_ts'] = self.newUTCDatetime()
         self.update(record,old_rec)
         self.db.commit()
+        self.db.stores_handler.refresh_dbstores()
 
     def multidb_setStartupData_whitelist(self):
         return []

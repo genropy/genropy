@@ -10,6 +10,7 @@ import pytest
 
 from gnr.app.gnrapp import GnrSqlAppDb
 from gnr.core.gnrbag import Bag
+from gnr.core.gnrlang import instanceMixin
 from gnr.sql.gnrsql import GnrSqlDb
 from gnr.sql.adapters._gnrbaseadapter import DbAdapterException
 from gnr.sql.gnrsqltable import GnrSqlBusinessLogicException
@@ -144,16 +145,52 @@ def test_lock_is_released_after_worker_termination(db, pg_config):
         pass
 
 
-def _storetable_class():
-    path = Path(__file__).resolve().parents[3] / 'projects/gnrcore/packages/multidb/lib/storetable.py'
-    spec = importlib.util.spec_from_file_location('provisioning_storetable', path)
+def _multidb_module(relpath, name):
+    path = Path(__file__).resolve().parents[3] / 'projects/gnrcore/packages/multidb' / relpath
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.StoreTable
+    return module
+
+
+def _storetable_class():
+    return _multidb_module('lib/storetable.py', 'provisioning_storetable').StoreTable
 
 
 @pytest.fixture
 def store_db(pg_config, tmp_path):
+    yield from _store_db(pg_config, tmp_path)
+
+
+def _star_model(db):
+    pkg = db.model.src.package('hosting', sqlschema='hosting')
+    kind_class = pkg.table('kind_class', pkey='code', multidb='*')
+    kind_class.column('code', dtype='A', size=':10')
+    kind = pkg.table('kind', pkey='code', multidb='*')
+    kind.column('code', dtype='A', size=':10')
+    kind.column('description', dtype='A')
+    kind.column('kind_class', dtype='A', size=':10').relation(
+        'hosting.kind_class.code', mode='foreignkey')
+    subscription = db.model.src.package('multidb', sqlschema='multidb').table('subscription', pkey='id')
+    subscription.column('id', dtype='A', size=':22')
+    subscription.column('tablename', dtype='A')
+    subscription.column('dbstore', dtype='A')
+
+
+@pytest.fixture
+def star_db(pg_config, tmp_path):
+    main = _multidb_module('main.py', 'provisioning_multidb_main')
+    for db, children in _store_db(pg_config, tmp_path, extra_model=_star_model):
+        # External package triggers fire only for the application's packages.
+        db.application.packages = {'multidb': None}
+        instanceMixin(db.table('multidb.subscription'),
+                      _multidb_module('model/subscription.py', 'provisioning_subscription').Table)
+        for tblname in ('hosting.kind_class', 'hosting.kind'):
+            instanceMixin(db.table(tblname), main.MultidbTable)
+        yield db, children, main
+
+
+def _store_db(pg_config, tmp_path, extra_model=None):
     app = MockApplication()
     app.experimentalFlag = lambda *args: False
     app.onDbCommitted = lambda: None
@@ -178,6 +215,8 @@ def store_db(pg_config, tmp_path):
     payload = pkg.table('payload', pkey='id')
     payload.column('id', dtype='A', size=':22')
     payload.column('amount', dtype='I')
+    if extra_model:
+        extra_model(db)
     db.tableMixin('hosting.workspace', _storetable_class())
     db.startup()
     db.createDb(name, template='template0')
@@ -338,3 +377,63 @@ def test_another_pod_refreshes_its_independent_store_cache(store_db, pg_config, 
         assert name in other.dbstores
     finally:
         other.closeConnection()
+
+
+def _activate_with_star_rows(db, children):
+    db.table('hosting.kind_class').insert(dict(code='CONT'))
+    db.table('hosting.kind').insert(dict(code='RC', kind_class='CONT', description='old'))
+    db.commit()
+    table = db.table('hosting.workspace')
+    name = uuid4().hex[:12]
+    children.append(db.multidb_prefix + name)
+    table.insert(dict(id=name, dbstore=name))
+    db.commit()
+    table.multidb_activateDbstore(name)
+    return name
+
+
+def test_uninitialised_store_is_not_a_star_sync_target(star_db):
+    db, children, main = star_db
+    name = _activate_with_star_rows(db, children)
+    assert name in db.dbstores
+    assert db.dbstores[name]['startup_data'] is False
+    assert main.startupDataStores(db) == []
+    kind = db.table('hosting.kind')
+    # Before the fix this update was inserted into the empty store and
+    # violated the foreign key towards hosting.kind_class.
+    with kind.recordToUpdate('RC') as rec:
+        rec['description'] = 'new'
+    db.commit()
+    with db.tempEnv(storename=name):
+        assert kind.query().count() == 0
+        assert db.table('hosting.kind_class').query().count() == 0
+
+
+def test_initialised_store_receives_star_sync(star_db):
+    db, children, main = star_db
+    name = _activate_with_star_rows(db, children)
+    table = db.table('hosting.workspace')
+    with table.recordToUpdate(name) as rec:
+        rec['startup_data_ts'] = table.newUTCDatetime()
+    db.commit()
+    db.stores_handler.refresh_dbstores()
+    assert db.dbstores[name] == dict(database=db.multidb_prefix + name)
+    assert main.startupDataStores(db) == [name]
+    db.table('hosting.kind_class').insert(dict(code='EXTRA'))
+    db.table('hosting.kind').insert(dict(code='EX', kind_class='EXTRA', description='synced'))
+    db.commit()
+    with db.tempEnv(storename=name):
+        assert db.table('hosting.kind').record(pkey='EX').output('dict')['description'] == 'synced'
+
+
+def test_store_published_before_provisioning_stays_a_star_target(star_db):
+    db, children, main = star_db
+    name = uuid4().hex[:12]
+    dbname = db.multidb_prefix + name
+    children.append(dbname)
+    db.table('hosting.workspace').insert(dict(id=name, dbstore=name))
+    db.commit()
+    db.createDb(dbname, template='template0')
+    db.stores_handler.refresh_dbstores()
+    assert db.dbstores[name] == dict(database=db.multidb_prefix + name)
+    assert db.table('hosting.kind').getSubscribedStores(dict(code='RC')) == [name]

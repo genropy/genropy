@@ -8,6 +8,13 @@ from gnr.core.gnrlang import instanceMixin
 #from gnrpkg.multidb.multidbtable import MultidbTable
 from gnr.sql.gnrsql import GnrSqlException
 
+
+def startupDataStores(db):
+    # A store activated but never initialised gets every '*' row from
+    # multidb_setStartupData: syncing into it first would break that copy.
+    return [name for name, attr in db.dbstores.items() if attr.get('startup_data', True)]
+
+
 FIELD_BLACKLIST = ('__ins_ts','__mod_ts','__version','__del_ts','__moved_related')
 
 class Package(GnrDboPackage):
@@ -119,7 +126,7 @@ class Package(GnrDboPackage):
     def checkFullSyncTables(self,errorlog_folder=None,
                             dbstores=None,store_block=5,packages=None,tbllist=None):
         if dbstores is None:
-            dbstores = list(self.db.dbstores.keys())
+            dbstores = startupDataStores(self.db)
         elif isinstance(dbstores,str):
             dbstores = dbstores.split(',')
         while dbstores:
@@ -543,7 +550,9 @@ class MultidbTable(object):
         if multidb=='one':
             store = self.multidb_getForcedStore(record)
             return [store] if store else []
-        elif self.multidb == '*' or record.get('__multidb_default_subscribed'):
+        elif multidb == '*':
+            return startupDataStores(self.db)
+        elif record.get('__multidb_default_subscribed'):
             return list(self.db.dbstores.keys())
         elif multidb is True:
             tablename = self.fullname
