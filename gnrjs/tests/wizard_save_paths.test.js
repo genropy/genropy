@@ -449,13 +449,13 @@ test('Confirm saves a changed step first and confirms on its reload', () => {
     assert.equal(blockedContext.genro.published[0].topic, 'floating_message');
 });
 
-function createAdvance(context, {isNew = false, saveOnNext = true, lazySave} = {}) {
+function createAdvance(context, {isNew = false, saveOnNext = true, lazySave, opStatus = null} = {}) {
     const events = [];
     const frameData = {step_index: 0, wizard_saved_pkey: 'PK1', wizard_save_on_next: saveOnNext,
                        wizard_steps: new context.gnr.GnrBag()};
     for (const label of ['one', 'two', 'three']) frameData.wizard_steps.setItem(label, null, {code: label});
     const form = {isNewRecord: () => isNew, getFormData: () => new context.gnr.GnrBag(), lazySave,
-                  pkey: 'PK1', getCurrentPkey() { return this.pkey; }};
+                  pkey: 'PK1', getCurrentPkey() { return this.pkey; }, opStatus};
     context.genro.getFrameNode = () => ({
         form,
         getRelativeData: p => frameData[p.slice(1)],
@@ -499,6 +499,16 @@ test('another record loaded while the save is pending is not advanced', () => {
     form.pkey = 'PK2';
     savedCb();
     assert.equal(frameData.step_index, 0);
+});
+
+test('a Next while the form is saving does nothing', () => {
+    const context = createContext();
+    const {frameData, events} = createAdvance(context, {
+        opStatus: 'saving',
+        lazySave: () => assert.fail('no second save while one is under way')
+    });
+    assert.equal(frameData.step_index, 0);
+    assert.deepEqual(events, []);
 });
 
 test('a saved record whose save fails stays on the step', () => {

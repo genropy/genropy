@@ -33,6 +33,9 @@ var gnr_grouplet = {
 
     wizardStepForward: function(frameCode) {
         var frameNode = genro.getFrameNode(frameCode);
+        // a Next during a save under way would advance at once: lazySave
+        // calls back immediately when the form cannot be saved
+        if (frameNode.form && frameNode.form.opStatus) { return; }
         var idx = frameNode.getRelativeData('.step_index');
         var steps = frameNode.getRelativeData('.wizard_steps');
         var nodes = steps.getNodes();
