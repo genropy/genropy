@@ -40,6 +40,13 @@ from gnr.core.gnrstring import boolean, splitAndStrip
 from gnr.app.pathresolver import PathResolver
 from gnr.web.gnrwsgisite import GnrWsgiSite
 from gnr.web import logger
+try:
+    from gnr.web import gnrhostdev
+except ImportError:
+    gnrhostdev = None
+
+HOSTDEV_PORTS = (8200, 8300) # the range of the server port with --hostdev and no --port
+
 wsgi_options = dict(
         port=8080,
         host='0.0.0.0',
@@ -201,6 +208,20 @@ class Server(object):
                             dest='open_browser',
                             action='store_true',
                             help="Automatically open the browser to this application")
+        parser.add_argument('--hostdev',
+                            dest='hostdev',
+                            action='store_true',
+                            help="Serve at https://<site>.localhost through hostdev "
+                                 "(macOS, requires hostdev). Without --port, use a free port")
+        parser.add_argument('--lan',
+                            dest='lan',
+                            action='store_true',
+                            help="With --hostdev: serve also at https://<site>.local "
+                                 "for the devices of the local network")
+        parser.add_argument('--as',
+                            dest='hostdev_label',
+                            help="With --hostdev: serve at https://<label>.<site>.localhost, "
+                                 "for a second copy of the same site")
         parser.add_argument('-c', '--config',
                             dest='config_path',
                             help="gnrserve directory path")
@@ -272,6 +293,16 @@ class Server(object):
         self.options = parser.parse_args()
         # parsed here, beside the argument that carries it: the site only receives the Bag
         self.options.experimental_config = experimentalConfig(self.options.xpr) if self.options.xpr else None
+        self.hostdev = self.options.hostdev
+        self.hostdev_url = None
+        if self.hostdev:
+            if gnrhostdev is None:
+                logger.error('--hostdev requires hostdev: pip install hostdev')
+                sys.exit(1)
+            # init_options reads these defaults. The reloader child inherits the
+            # environment, thus it gets the same port.
+            os.environ.setdefault('GNR_WSGI_OPT_port', str(self._pick_free_port(*HOSTDEV_PORTS)))
+            os.environ.setdefault('GNR_WSGI_OPT_host', '127.0.0.1')
         if hasattr(self.options, 'config_path') and self.options.config_path:
             self.config_path = self.options.config_path
         else:
@@ -452,10 +483,6 @@ class Server(object):
             logger.info(f"Started server on {self.app_host}:{self.app_port}\t%s", ",".join(extra_info))
             logger.info(f"Connect at {self.app_url}")
 
-        if self.options.open_browser and not os.environ.get("WERKZEUG_RUN_MAIN", None):
-            logger.info(f'Opening browser to application on {self.app_url}')
-            webbrowser.open(self.app_url)
-
         if not is_running_from_reloader():
             fd = None
         else:
@@ -471,6 +498,14 @@ class Server(object):
             fd=fd)
         srv.socket.set_inheritable(True)
         os.environ["WERKZEUG_SERVER_FD"] = str(srv.fileno())
+
+        if self.hostdev and not is_running_from_reloader():
+            self.publish_hostdev()
+
+        if self.options.open_browser and not os.environ.get("WERKZEUG_RUN_MAIN", None):
+            browser_url = self.hostdev_url or self.app_url
+            logger.info(f'Opening browser to application on {browser_url}')
+            webbrowser.open(browser_url)
 
         if self.reloader:
             # werkzeug reloader expects sys.argv without
@@ -491,6 +526,28 @@ class Server(object):
                 srv.server_close()
         if not is_running_from_reloader():
             logger.info("Shutting down")
+
+    def publish_hostdev(self):
+        """Register this server in hostdev, and unregister it at exit.
+
+        Called when the socket of the server listens: hostdev refuses a port
+        with no listener. Under --reload only the parent process calls it. The
+        parent holds the socket for the whole run, and each restart of the
+        child serves on that same socket.
+        """
+        label = self.options.hostdev_label
+        result = gnrhostdev.register(self.site_name, self.site_path, self.app_port,
+                                     os.getpid(), label=label, lan=bool(self.options.lan))
+        if 'error' in result:
+            logger.error('hostdev: %s', result['error'])
+            sys.exit(1)
+        atexit.register(gnrhostdev.unregister, self.site_name, label)
+        self.hostdev_url = result['url']
+        logger.info('hostdev: connect at %s', result['url'])
+        if result['lan_url']:
+            logger.info('hostdev: on the local network at %s', result['lan_url'])
+        if result['caddy_error']:
+            logger.error('hostdev: Caddy did not reload: %s', result['caddy_error'])
 
     def _spawn_async_server(self, site_name, async_port, reason=None):
         """Spawn the gnrasync server as a child process.
