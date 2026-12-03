@@ -1,6 +1,8 @@
-from hostdev.core import host_name
+import pytest
 
-from gnr.web import gnrhostdev
+host_name = pytest.importorskip('hostdev.core').host_name
+
+from gnr.web import gnrhostdev  # noqa: E402
 
 
 def test_url_of_an_instance_with_underscores_is_a_valid_host():

@@ -40,10 +40,13 @@ from gnr.core.gnrstring import boolean, splitAndStrip
 from gnr.app.pathresolver import PathResolver
 from gnr.web.gnrwsgisite import GnrWsgiSite
 from gnr.web import logger
-try:
-    from gnr.web import gnrhostdev
-except ImportError:
-    gnrhostdev = None
+HOSTDEV_PLATFORM = sys.platform == 'darwin' # hostdev runs on macOS only
+gnrhostdev = None
+if HOSTDEV_PLATFORM:
+    try:
+        from gnr.web import gnrhostdev
+    except ImportError:
+        pass
 
 HOSTDEV_PORTS = (8200, 8300) # the range of the server port with --hostdev and no --port
 
@@ -173,6 +176,20 @@ def host_binding_address(host):
     except:
         raise ValueError(f"Invalid address: {host}")
     
+def hostdev_options_error(options):
+    """The error text for a wrong use of the hostdev options, or None."""
+    if not options.hostdev:
+        if options.lan or options.hostdev_label:
+            return '--lan and --as have an effect only with --hostdev'
+        return None
+    if gnrhostdev is None:
+        return '--hostdev requires hostdev: pip install hostdev'
+    if options.ssl or options.ssl_cert or options.ssl_key:
+        return ('--hostdev does not work with --ssl, --ssl_cert and --ssl_key: '
+                'hostdev gives the HTTPS address')
+    return None
+
+
 class Server(object):
     description = "This command serves a genropy web application."
 
@@ -208,20 +225,22 @@ class Server(object):
                             dest='open_browser',
                             action='store_true',
                             help="Automatically open the browser to this application")
-        parser.add_argument('--hostdev',
-                            dest='hostdev',
-                            action='store_true',
-                            help="Serve at https://<site>.localhost through hostdev "
-                                 "(macOS, requires hostdev). Without --port, use a free port")
-        parser.add_argument('--lan',
-                            dest='lan',
-                            action='store_true',
-                            help="With --hostdev: serve also at https://<site>.local "
-                                 "for the devices of the local network")
-        parser.add_argument('--as',
-                            dest='hostdev_label',
-                            help="With --hostdev: serve at https://<label>.<site>.localhost, "
-                                 "for a second copy of the same site")
+        parser.set_defaults(hostdev=False, lan=False, hostdev_label=None)
+        if HOSTDEV_PLATFORM:
+            parser.add_argument('--hostdev',
+                                dest='hostdev',
+                                action='store_true',
+                                help="Serve at https://<site>.localhost through hostdev "
+                                     "(macOS, requires hostdev). Without --port, use a free port")
+            parser.add_argument('--lan',
+                                dest='lan',
+                                action='store_true',
+                                help="With --hostdev: serve also at https://<site>.local "
+                                     "for the devices of the local network")
+            parser.add_argument('--as',
+                                dest='hostdev_label',
+                                help="With --hostdev: serve at https://<label>.<site>.localhost, "
+                                     "for a second copy of the same site")
         parser.add_argument('-c', '--config',
                             dest='config_path',
                             help="gnrserve directory path")
@@ -294,13 +313,16 @@ class Server(object):
         # parsed here, beside the argument that carries it: the site only receives the Bag
         self.options.experimental_config = experimentalConfig(self.options.xpr) if self.options.xpr else None
         self.hostdev = self.options.hostdev
-        self.hostdev_url = None
+        hostdev_error = hostdev_options_error(self.options)
+        if hostdev_error:
+            logger.error(hostdev_error)
+            sys.exit(1)
         if self.hostdev:
-            if gnrhostdev is None:
-                logger.error('--hostdev requires hostdev: pip install hostdev')
-                sys.exit(1)
             # init_options reads these defaults. The reloader child inherits the
             # environment, thus it gets the same port.
+            # The port is free now, and serve() binds it later. Two servers that
+            # start at the same moment can get the same port: the second one
+            # stops with 'Address already in use'.
             os.environ.setdefault('GNR_WSGI_OPT_port', str(self._pick_free_port(*HOSTDEV_PORTS)))
             os.environ.setdefault('GNR_WSGI_OPT_host', '127.0.0.1')
         if hasattr(self.options, 'config_path') and self.options.config_path:
@@ -419,6 +441,8 @@ class Server(object):
 
     @property
     def app_url(self):
+        if self.hostdev:
+            return gnrhostdev.url(self.site_name, self.options.hostdev_label)
         connect_host = '127.0.0.1' if self.app_host == '0.0.0.0' else self.app_host
         return f'{self.app_scheme}://{connect_host}:{self.app_port}'
         
@@ -503,9 +527,8 @@ class Server(object):
             self.publish_hostdev()
 
         if self.options.open_browser and not os.environ.get("WERKZEUG_RUN_MAIN", None):
-            browser_url = self.hostdev_url or self.app_url
-            logger.info(f'Opening browser to application on {browser_url}')
-            webbrowser.open(browser_url)
+            logger.info(f'Opening browser to application on {self.app_url}')
+            webbrowser.open(self.app_url)
 
         if self.reloader:
             # werkzeug reloader expects sys.argv without
@@ -542,7 +565,6 @@ class Server(object):
             logger.error('hostdev: %s', result['error'])
             sys.exit(1)
         atexit.register(gnrhostdev.unregister, self.site_name, label)
-        self.hostdev_url = result['url']
         logger.info('hostdev: connect at %s', result['url'])
         if result['lan_url']:
             logger.info('hostdev: on the local network at %s', result['lan_url'])

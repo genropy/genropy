@@ -94,7 +94,7 @@ developer = [
   "pillow-heif", # exercises HEIC attachment previews and PDF export in CI
   "testing.postgresql", # needed for tests, assuming developers runs tests
   "genro-storage>=0.8,<0.9", # needed by the storage comparison tests
-  "hostdev>=0.3.0" # needed by gnr web serve --hostdev, a development option for macOS
+  "hostdev>=0.3.0; sys_platform == 'darwin'" # needed by gnr web serve --hostdev, a development option for macOS
 ]
 
 [project.scripts]
