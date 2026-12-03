@@ -156,6 +156,8 @@ class TemplateEditorBase(BaseComponent):
                 if editable:
                     fk=varname
                     editcols[varname] = editable
+                if table and dtype == 'X' and not df_template:
+                    df_template = self.db.table(table).df_getBaseTemplatePath(fldpath)
                 if df_template:
                     fk=varname
                     df_templates[varname] = df_template

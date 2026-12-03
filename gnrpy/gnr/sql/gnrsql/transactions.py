@@ -174,9 +174,12 @@ class TransactionMixin(GnrSqlDbBaseMixin):
         """Add a callable to a named deferred queue.
 
         Callables are grouped into blocks (defaulting to ``'_base_'``).
-        Within each block, callables are keyed by ``(id(cb), deferredId)``
-        to allow deduplication: if the same key already exists, the
-        existing kwargs dict is returned instead of adding a duplicate.
+        Within each block, callables are keyed by the callable and
+        ``deferredId`` to allow deduplication: if the same key already
+        exists, the existing kwargs dict is returned instead of adding a
+        duplicate. A bound method is identified by its instance and its
+        function, because every ``obj.method`` access builds a new
+        bound-method object.
 
         Args:
             queue: The queue identifier.
@@ -198,7 +201,13 @@ class TransactionMixin(GnrSqlDbBaseMixin):
         if not deferredId:
             deferredId = getUuid()
         deferkw = kwargs
-        deferredKey = '{}/{}'.format(id(cb), deferredId)
+        # The queued entry keeps both the instance and the function alive,
+        # so their ids cannot be reused while the entry is pending.
+        deferredKey = '{}_{}/{}'.format(
+            id(getattr(cb, '__self__', None)),
+            id(getattr(cb, '__func__', cb)),
+            deferredId,
+        )
         if deferredKey not in deferreds:
             deferreds.setItem(
                 deferredKey, (cb, args, deferkw), deferredBlock=deferredBlock

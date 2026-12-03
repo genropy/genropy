@@ -1725,12 +1725,18 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
             // merged after config_*, so an uploader passed by the caller survives and wins
             options.uploader = objectUpdate({insertImageAsBase64URI: true}, options.uploader);
         }
+        // read again by initialize, which may run after they changed while Jodit was loading
+        objectExtract(attributes, 'mode,contentStyles,bodyStyle');
         return {joditAttrs: {options: options,
-                             mode: objectPop(attributes, 'mode') || 'wysiwyg',
-                             sourceEditor: objectPop(attributes, 'sourceEditor') || 'codemirror',
-                             contentStyles: objectPop(attributes, 'contentStyles'),
-                             bodyStyle: objectPop(attributes, 'bodyStyle')}};
+                             sourceEditor: objectPop(attributes, 'sourceEditor') || 'codemirror'}};
     },
+    // Until Jodit is loaded the node has no externalWidget, and doUpdateAttrBuiltObj
+    // would rebuild it for any of these bound attributes: the rebuilt node is a second
+    // editor, while the first one is initialized detached. They are applied by initialize.
+    setMode: function(domnode, value, kw) {},
+    setReadOnly: function(domnode, value, kw) {},
+    setContentStyles: function(domnode, value, kw) {},
+    setBodyStyle: function(domnode, value, kw) {},
     created: function(widget, savedAttrs, sourceNode) {
         var that = this;
         var joditAttrs = objectPop(savedAttrs, 'joditAttrs');
@@ -1811,12 +1817,18 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
         return this.modeNames[code - 1];
     },
     initialize: function(widget, joditAttrs, sourceNode) {
+        if(sourceNode.domNode !== widget){
+            // rebuilt or destroyed while Jodit was loading: the live node has its own call
+            return;
+        }
         var that = this;
         widget.classList.add('gnr-jodit-host');
         var textarea = document.createElement('textarea');
         textarea.value = sourceNode.getAttributeFromDatasource('value') || '';
         widget.appendChild(textarea);
-        var options = objectUpdate({defaultMode: this.modeCode(joditAttrs.mode)}, joditAttrs.options);
+        var mode = sourceNode.getAttributeFromDatasource('mode') || 'wysiwyg';
+        var options = objectUpdate({defaultMode: this.modeCode(mode)}, joditAttrs.options);
+        options.readonly = !!sourceNode.getAttributeFromDatasource('readOnly');
         if(joditAttrs.sourceEditor == 'codemirror'){
             options.sourceEditor = function(jodit){ return that.makeCodemirrorSource(jodit); };
         }else{
@@ -1841,8 +1853,8 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
             editor._gnrParentResize = dojo.connect(parentWidget, 'resize', function(){ editor.e.fire('resize'); });
         }
         editor.waitForReady().then(function(){
-            editor.gnr_contentStyles(joditAttrs.contentStyles);
-            editor.gnr_bodyStyle(joditAttrs.bodyStyle);
+            editor.gnr_contentStyles(sourceNode.getAttributeFromDatasource('contentStyles'));
+            editor.gnr_bodyStyle(sourceNode.getAttributeFromDatasource('bodyStyle'));
             that.setupFieldDrop(editor);
             that.releaseChangeLimit(editor);
             that.setupCharCounter(editor);
