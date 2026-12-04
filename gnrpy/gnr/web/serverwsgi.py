@@ -40,15 +40,9 @@ from gnr.core.gnrstring import boolean, splitAndStrip
 from gnr.app.pathresolver import PathResolver
 from gnr.web.gnrwsgisite import GnrWsgiSite
 from gnr.web import logger
-HOSTDEV_PLATFORM = sys.platform == 'darwin' # hostdev runs on macOS only
-gnrhostdev = None
-if HOSTDEV_PLATFORM:
-    try:
-        from gnr.web import gnrhostdev
-    except ImportError:
-        pass
 
-HOSTDEV_PORTS = (8200, 8300) # the range of the server port with --hostdev and no --port
+AUTO_PORT = 'auto' # the value of --port that asks for the first free port
+AUTO_PORT_ENV = 'GNR_WSGI_AUTO_PORT' # carries the chosen port to the reloader child
 
 wsgi_options = dict(
         port=8080,
@@ -176,20 +170,6 @@ def host_binding_address(host):
     except:
         raise ValueError(f"Invalid address: {host}")
     
-def hostdev_options_error(options):
-    """The error text for a wrong use of the hostdev options, or None."""
-    if not options.hostdev:
-        if options.lan or options.hostdev_label:
-            return '--lan and --as have an effect only with --hostdev'
-        return None
-    if gnrhostdev is None:
-        return '--hostdev requires hostdev: pip install hostdev'
-    if options.ssl or options.ssl_cert or options.ssl_key:
-        return ('--hostdev does not work with --ssl, --ssl_cert and --ssl_key: '
-                'hostdev gives the HTTPS address')
-    return None
-
-
 class Server(object):
     description = "This command serves a genropy web application."
 
@@ -225,28 +205,13 @@ class Server(object):
                             dest='open_browser',
                             action='store_true',
                             help="Automatically open the browser to this application")
-        parser.set_defaults(hostdev=False, lan=False, hostdev_label=None)
-        if HOSTDEV_PLATFORM:
-            parser.add_argument('--hostdev',
-                                dest='hostdev',
-                                action='store_true',
-                                help="Serve at https://<site>.localhost through hostdev "
-                                     "(macOS, requires hostdev). Without --port, use a free port")
-            parser.add_argument('--lan',
-                                dest='lan',
-                                action='store_true',
-                                help="With --hostdev: serve also at https://<site>.local "
-                                     "for the devices of the local network")
-            parser.add_argument('--as',
-                                dest='hostdev_label',
-                                help="With --hostdev: serve at https://<label>.<site>.localhost, "
-                                     "for a second copy of the same site")
         parser.add_argument('-c', '--config',
                             dest='config_path',
                             help="gnrserve directory path")
         parser.add_argument('-p', '--port',
                             dest='port',
-                            help="Sets server listening port (Default: 8080)")
+                            help="Sets server listening port (Default: 8080). "
+                                 "'auto' uses 8080, or the first free port after it")
         parser.add_argument('-H', '--host',
                             dest='host',
                             type=host_binding_address,
@@ -312,19 +277,6 @@ class Server(object):
         self.options = parser.parse_args()
         # parsed here, beside the argument that carries it: the site only receives the Bag
         self.options.experimental_config = experimentalConfig(self.options.xpr) if self.options.xpr else None
-        self.hostdev = self.options.hostdev
-        hostdev_error = hostdev_options_error(self.options)
-        if hostdev_error:
-            logger.error(hostdev_error)
-            sys.exit(1)
-        if self.hostdev:
-            # init_options reads these defaults. The reloader child inherits the
-            # environment, thus it gets the same port.
-            # The port is free now, and serve() binds it later. Two servers that
-            # start at the same moment can get the same port: the second one
-            # stops with 'Address already in use'.
-            os.environ.setdefault('GNR_WSGI_OPT_port', str(self._pick_free_port(*HOSTDEV_PORTS)))
-            os.environ.setdefault('GNR_WSGI_OPT_host', '127.0.0.1')
         if hasattr(self.options, 'config_path') and self.options.config_path:
             self.config_path = self.options.config_path
         else:
@@ -441,13 +393,27 @@ class Server(object):
 
     @property
     def app_url(self):
-        if self.hostdev:
-            return gnrhostdev.url(self.site_name, self.options.hostdev_label)
         connect_host = '127.0.0.1' if self.app_host == '0.0.0.0' else self.app_host
         return f'{self.app_scheme}://{connect_host}:{self.app_port}'
         
+    def resolve_port(self):
+        """The listening port: the --port value, or a free port with --port auto.
+
+        With 'auto' the port is free now, and serve() binds it later. Two
+        servers that start at the same moment can get the same port: the
+        second one stops with 'Address already in use'.
+
+        Under --reload the child parses the same command line. It takes the
+        port that the parent chose from the environment, not a new one.
+        """
+        if str(self.options.port) != AUTO_PORT:
+            return int(self.options.port)
+        if not is_running_from_reloader():
+            os.environ[AUTO_PORT_ENV] = str(self._pick_free_port(start=wsgi_options['port']))
+        return int(os.environ[AUTO_PORT_ENV])
+
     def serve(self):
-        self.app_port = int(self.options.port)
+        self.app_port = self.resolve_port()
         self.app_host = self.options.host
         site_name= f'{self.site_name}:{self.remote_db}' if self.remote_db else self.site_name
 
@@ -461,7 +427,7 @@ class Server(object):
             elif websockets_enabled:
                 # siteconfig declares websockets=true: auto-spawn on a free port
                 if not self._async_server_already_running():
-                    async_port = self._pick_free_port()
+                    async_port = self._pick_free_port(exclude=(self.app_port,))
                     self._spawn_async_server(
                         site_name, async_port,
                         reason='auto-spawned because siteconfig declares websockets=true')
@@ -507,6 +473,10 @@ class Server(object):
             logger.info(f"Started server on {self.app_host}:{self.app_port}\t%s", ",".join(extra_info))
             logger.info(f"Connect at {self.app_url}")
 
+        if self.options.open_browser and not os.environ.get("WERKZEUG_RUN_MAIN", None):
+            logger.info(f'Opening browser to application on {self.app_url}')
+            webbrowser.open(self.app_url)
+
         if not is_running_from_reloader():
             fd = None
         else:
@@ -522,13 +492,10 @@ class Server(object):
             fd=fd)
         srv.socket.set_inheritable(True)
         os.environ["WERKZEUG_SERVER_FD"] = str(srv.fileno())
-
-        if self.hostdev and not is_running_from_reloader():
-            self.publish_hostdev()
-
-        if self.options.open_browser and not os.environ.get("WERKZEUG_RUN_MAIN", None):
-            logger.info(f'Opening browser to application on {self.app_url}')
-            webbrowser.open(self.app_url)
+        if not is_running_from_reloader():
+            # A fixed line for the tools that read the output of the server:
+            # the socket listens now, and under --reload the port stays the same.
+            logger.info("Published %s on port %s", self.site_name, self.app_port)
 
         if self.reloader:
             # werkzeug reloader expects sys.argv without
@@ -549,27 +516,6 @@ class Server(object):
                 srv.server_close()
         if not is_running_from_reloader():
             logger.info("Shutting down")
-
-    def publish_hostdev(self):
-        """Register this server in hostdev, and unregister it at exit.
-
-        Called when the socket of the server listens: hostdev refuses a port
-        with no listener. Under --reload only the parent process calls it. The
-        parent holds the socket for the whole run, and each restart of the
-        child serves on that same socket.
-        """
-        label = self.options.hostdev_label
-        result = gnrhostdev.register(self.site_name, self.site_path, self.app_port,
-                                     os.getpid(), label=label, lan=bool(self.options.lan))
-        if 'error' in result:
-            logger.error('hostdev: %s', result['error'])
-            sys.exit(1)
-        atexit.register(gnrhostdev.unregister, self.site_name, label)
-        logger.info('hostdev: connect at %s', result['url'])
-        if result['lan_url']:
-            logger.info('hostdev: on the local network at %s', result['lan_url'])
-        if result['caddy_error']:
-            logger.error('hostdev: Caddy did not reload: %s', result['caddy_error'])
 
     def _spawn_async_server(self, site_name, async_port, reason=None):
         """Spawn the gnrasync server as a child process.
@@ -627,13 +573,17 @@ class Server(object):
         except (OSError, socket.error):
             return False
 
-    def _pick_free_port(self, start=8086, end=8200):
-        """Pick a free TCP port for the auto-spawned gnrasync subprocess.
+    def _pick_free_port(self, start=8086, end=8200, exclude=()):
+        """Pick a free TCP port: for the auto-spawned gnrasync subprocess, or
+        for the server itself with --port auto.
 
         Tries the [start, end) range in order, falls back to kernel
         ephemeral allocation (bind to 0) if nothing in the range is free.
+        The ports in exclude are not used: they are chosen and not bound yet.
         """
         for port in range(start, end):
+            if port in exclude:
+                continue
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 try:
                     s.bind(('127.0.0.1', port))
