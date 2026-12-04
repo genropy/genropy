@@ -321,7 +321,8 @@ class Table(object):
         data['greetings'] = data['firstname'] or data['lastname']
         email = data['email']
         if template or tpl_userconfirm_id:
-            return mailservice.sendUserTemplateMail(record_id=data,template=template,template_id=tpl_userconfirm_id,**mailkwargs)
+            return mailservice.sendUserTemplateMail(record_id=data,template=template,template_id=tpl_userconfirm_id,
+                                                    language=data['language'],**mailkwargs)
         else:
             body = loginPreference['confirm_user_tpl'] or 'Dear $greetings to confirm click $link'
             return mailservice.sendmail_template(data,to_address=email,
