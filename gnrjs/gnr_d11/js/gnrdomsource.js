@@ -2198,6 +2198,16 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
         this._updateErrorTooltip();
     },
 
+    setValidatedValue: function(value){
+        // a validator changed the value: a dojo widget shows it and writes it back,
+        // a widget-less gnrwdg (e.g. checkBoxText without popup) gets it from its datapath
+        if (this.widget) {
+            this.widget.setValue(value);
+        } else if (this.attr.value) {
+            this.setRelativeData(this.attr.value, value);
+        }
+    },
+
     _validationDomNode: function(focus){
         if (this.widget) {
             if (focus) {
