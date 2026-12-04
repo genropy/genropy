@@ -1,0 +1,20 @@
+#!/bin/bash
+# commit-msg hook - reject commit messages that carry assistant attribution.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+
+COMMIT_MSG_FILE="$1"
+
+PATTERN='co-authored-by:.*(claude|anthropic)|generated (with|by).*claude|claude-session:|claude\.ai/code|claude\.com/claude-code|noreply@anthropic\.com'
+
+# Comment lines are dropped by git before the message is stored.
+MATCH=$(grep -v '^#' "$COMMIT_MSG_FILE" | grep -iE "$PATTERN")
+
+if [ -n "$MATCH" ]; then
+    echo "ERROR: commit message contains assistant attribution:" >&2
+    echo "$MATCH" | sed 's/^/    /' >&2
+    echo "Remove these lines and commit again (see CLAUDE.md, 'No LLM References')." >&2
+    exit 1
+fi
+
+exit 0
