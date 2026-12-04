@@ -675,7 +675,6 @@
 <en_picker base="Picker" de="Pflücker" en="Picker" fr="Cueilleur" it="Picker"></en_picker>
 <en_how_many_copies_do_you_want_to_insert_ base="How many copies do you want to insert?" de="Wie viele Exemplare möchten Sie ein?" en="How many copies do you want to insert?" fr="Combien de copies que vous souhaitez insérer?" it="Quante copie vuoi inserire?"></en_how_many_copies_do_you_want_to_insert_>
 <en_confirm fr="Confirmer" en="Confirm" de="Bestätigen" it="Conferma" base="Confirm" zh="确认"></en_confirm></htablehandler>
-<htmlchunkeditor path="resources/common/gnrcomponents/htmlchunkeditor.py" ext="py"><en_chunk_editor base="Chunk editor" de="Chunk Editor" en="Chunk editor" fr="éditeur de Chunk" it="Editor Chunk"></en_chunk_editor></htmlchunkeditor>
 <maintenance path="resources/common/gnrcomponents/maintenance.py" ext="py"><en_maintenance base="Maintenance" de="Wartung" en="Maintenance" fr="Entretien" it="Manutenzione"></en_maintenance>
 <en_users_connections base="Users &amp; Connections" de="Anwender &amp; Anschlüsse" en="Users &amp; Connections" fr="Utilisateurs &amp; Connexions" it="Utenti e Connessioni"></en_users_connections>
 <en_backups fr="Sauvegardes" de="Backups" en="Backups" it="Backup" base="Backups"></en_backups>
