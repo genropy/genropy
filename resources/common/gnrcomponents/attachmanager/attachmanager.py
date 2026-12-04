@@ -203,11 +203,11 @@ class Form(BaseComponent):
                             sc=sc.js_widget)
 
     def _atc_zoomStage(self,pane):
-        stage = pane.borderContainer().contentPane(region='center',overflow='hidden',
-                                                   _class='atc_form_stage')
+        bc = pane.borderContainer()
+        stage = bc.contentPane(region='center',overflow='hidden',_class='atc_form_stage')
         viewer = stage.borderContainer(position='absolute',top=0,left=0,right=0,bottom=0,
                                        datapath='.record')
-        zoombar = stage.div(_class='atc_form_zoombar',hidden='^#FORM.viewerMode?=#v!="image"')
+        zoombar = bc.div(_class='atc_form_zoombar',hidden='^#FORM.viewerMode?=#v!="image"')
         zoombar.div('−',_class='atc_form_zoomstep',connect_onclick='AttachManager.zoomStep(this,-1);')
         zoombar.div('^#FORM.chips.zoomLabel',_class='atc_form_zoomlabel',
                     connect_onclick='AttachManager.zoomStep(this,0);')
