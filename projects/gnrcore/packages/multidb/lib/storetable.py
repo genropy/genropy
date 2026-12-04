@@ -139,8 +139,7 @@ class StoreTable(GnrDboTable):
             tables = self.db.currentPage.utils.quickThermo(tables,maxidx=len(tables),labelcb = lambda tbl:tbl)
         for tblname in tables:
             tbl = self.db.table(tblname)
-            startupData = tbl.multidb=='*' or tbl.isInStartupData() or tblname in self.multidb_setStartupData_whitelist()
-            if not startupData:
+            if not self.multidb_isStartupDataTable(tbl):
                 continue
             main_f = tbl.query(addPkeyColumn=False,bagFields=True,subtable='*',columns=tbl.real_columns,
                                 ignorePartition=True,excludeDraft=False).fetch()
@@ -155,6 +154,11 @@ class StoreTable(GnrDboTable):
         record['startup_data_ts'] = self.newUTCDatetime()
         self.update(record,old_rec)
         self.db.commit()
+        self.db.stores_handler.refresh_dbstores()
+
+    def multidb_isStartupDataTable(self, tbl):
+        return tbl.multidb == '*' or tbl.isInStartupData() or \
+            tbl.fullname in self.multidb_setStartupData_whitelist()
 
     def multidb_setStartupData_whitelist(self):
         return []

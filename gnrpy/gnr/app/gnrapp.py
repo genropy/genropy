@@ -226,20 +226,30 @@ class DbStoresHandler(object):
             if not dbdict:
                 return result
             condition = '$dbstore IN :databases'
+            columns = '$dbstore'
+            storetable = self.db.table(self.db.storetable)
+            startup_ts = False
             if self._has_provisioning_status():
                 condition += " AND ($provisioning_status IS NULL OR $provisioning_status='ready')"
+                startup_ts = 'startup_data_ts' in storetable.columns
+                if startup_ts:
+                    columns += ',$provisioning_status,$startup_data_ts'
             # The store list is cached for the whole application: the current
             # user's partition must not filter it, and raw_fetch would not
             # supply the partition's env parameters anyway.
-            query = self.db.table(self.db.storetable).query(
+            query = storetable.query(
                 where=condition, ignorePartition=True,
-                databases=list(dbdict.keys()),columns="$dbstore")
+                databases=list(dbdict.keys()),columns=columns)
             # Discovery must release its read lock before schema migration on
             # another connection, without committing the caller's pending work.
             dbstores = self.db.adapter.raw_fetch(query.sqltext, query.sqlparams)
             for r in dbstores:
                 storename = r['dbstore']
                 result[storename] = dict(database=dbdict[storename])
+                # Only a provisioned store can be told apart as never initialised:
+                # older ones may lack startup_data_ts while holding their data.
+                if startup_ts and r['provisioning_status'] == 'ready' and not r['startup_data_ts']:
+                    result[storename]['startup_data'] = False
         return result
     
     def _has_provisioning_status(self):
