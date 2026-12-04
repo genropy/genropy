@@ -172,3 +172,22 @@ class GnrCustomWebPage(object):
                          id='checkstrip_large')
         large.checkbox(value='^.large_a', label='Alpha')
         large.checkbox(value='^.large_b', label='Beta')
+
+    def test_14_validations(self, pane):
+        "validate_* work with and without popup: an empty required field makes the form invalid"
+        form = pane.frameForm(frameCode='cbt_validations', height='320px',
+                              datapath='.cbt_validations', border='1px solid silver')
+        form.formStore(storeType='Item', handler='memory', locationpath='.#parent.record')
+        form.top.slotToolbar('*,semaphore,formcommands,5')
+        box = form.center.contentPane(datapath='.record', padding='10px')
+        fb = box.formlet(cols=2)
+        fb.checkBoxText(value='^.colors', values='R:Red,G:Green,B:Blue',
+                        lbl='Colors (notnull)', validate_notnull=True)
+        fb.checkBoxText(value='^.colors_popup', values='R:Red,G:Green,B:Blue',
+                        lbl='Colors popup (notnull)', popup=True, validate_notnull=True)
+        fb.radioButtonText(value='^.size', values='S:Small,M:Medium,L:Large',
+                           lbl='Size (notnull)', validate_notnull=True)
+        fb.checkbox(value='^.required', label='Tags required')
+        fb.checkBoxText(value='^.tags', values='a:Alpha,b:Beta',
+                        lbl='Tags (notnull if required)', validate_notnull='^.required')
+        form.dataController('this.form.load()', _onStart=True)
