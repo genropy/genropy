@@ -33,6 +33,9 @@ var gnr_grouplet = {
 
     wizardStepForward: function(frameCode) {
         var frameNode = genro.getFrameNode(frameCode);
+        // a Next during a save under way would advance at once: lazySave
+        // calls back immediately when the form cannot be saved
+        if (frameNode.form && frameNode.form.opStatus) { return; }
         var idx = frameNode.getRelativeData('.step_index');
         var steps = frameNode.getRelativeData('.wizard_steps');
         var nodes = steps.getNodes();
@@ -45,15 +48,35 @@ var gnr_grouplet = {
         // record it reloads nothing, so no load consumes wizard_saved_pkey.
         var mainForm = frameNode.form;
         var inserting = false;
+        var savingRecord = null;
         if (!isLast && mainForm && currentNode && this._wizardSavesOn(frameNode, currentNode.label)) {
             var isNew = mainForm.isNewRecord();
-            var clearMark = isNew ? null : function() {
-                frameNode.setRelativeData('.wizard_saved_pkey', null);
-            };
+            // A saved record enters the next step when its save is done, so the
+            // step is built on what was saved; a failed save stays on the step.
+            // The UI stays live during the save: a step or record changed
+            // meanwhile is not overridden.
+            var savedCb = null;
+            if (!isNew) {
+                var savingPkey = mainForm.getCurrentPkey();
+                savingRecord = {done: false, published: false};
+                savingRecord.advance = function() {
+                    if (frameNode.getRelativeData('.step_index') === idx
+                            && mainForm.getCurrentPkey() == savingPkey) {
+                        frameNode.setRelativeData('.step_index', idx + 1);
+                    }
+                };
+                savedCb = function() {
+                    frameNode.setRelativeData('.wizard_saved_pkey', null);
+                    savingRecord.done = true;
+                    if (savingRecord.published) {
+                        savingRecord.advance();
+                    }
+                };
+            }
             // An insert reloads the form with its pkey, and that load aborts the
             // step form (genro_frm.js, parentForm onLoaded): the screen stays
             // locked until the reload, which enters the next step itself.
-            var saving = mainForm.lazySave(clearMark, isNew ? {waitingStatus: true} : null);
+            var saving = mainForm.lazySave(savedCb, isNew ? {waitingStatus: true} : null);
             inserting = isNew && saving instanceof dojo.Deferred;
         }
         if (currentNode) {
@@ -64,6 +87,11 @@ var gnr_grouplet = {
             genro.publish(frameCode + '_complete');
         } else if (inserting) {
             frameNode.setRelativeData('.wizard_pending_index', idx + 1);
+        } else if (savingRecord) {
+            savingRecord.published = true;
+            if (savingRecord.done) {
+                savingRecord.advance();
+            }
         } else {
             frameNode.setRelativeData('.step_index', idx + 1);
         }

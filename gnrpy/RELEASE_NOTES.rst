@@ -1,3 +1,12 @@
+Release 26.11.30
+================
+
+Hotfix release
+--------------
+
+* Fixed template editor palette which showed empty (refs #1989, #1990)
+
+
 Release 26.11.23
 ================
 
