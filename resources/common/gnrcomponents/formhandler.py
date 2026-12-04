@@ -372,7 +372,9 @@ class FormHandler(BaseComponent):
         pars = pars or dict()
         alwaysVisible = pars.pop('alwaysVisible',False)
         if not alwaysVisible:
-            pane.lightbutton(_class='iconbox magnifier',action='SET #FORM.controller.temp.selectorVisible=true;',
+            pane.lightbutton(_class='iconbox magnifier',
+                        action="""SET #FORM.controller.temp.selectorVisible=true;
+                                  this.getParentNode().getChild('selector').widget.focus();""",
                         hidden='^#FORM.controller.temp.selectorVisible')
         box = pane.div(margin_top='2px',hidden=False if alwaysVisible else '^#FORM.controller.temp.selectorVisible?=!#v')
         dbselect_pars = dict(width='12em',rounded=8,padding_left='8px')
@@ -381,7 +383,7 @@ class FormHandler(BaseComponent):
             box = box.formbuilder(border_spacing=0)
             dbselect_pars['lbl'] = '!!Search' if alwaysVisible is True else alwaysVisible
         box.dbselect(value="^#FORM.controller.temp.selector_pkey",dbtable=table,
-                    parentForm=False,
+                    parentForm=False,childname='selector',
                     #condition=':pkeys IS NULL OR ($pkey IN :pkeys)',
                     #condition_pkeys='==this.form?this.form.store.parentStore? this.form.store.parentStore.currentPkeys():null:null;',
                     validate_onAccept="""this.widget.focusNode.blur();
