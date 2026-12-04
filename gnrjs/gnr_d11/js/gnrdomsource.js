@@ -2263,6 +2263,21 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
         return _T(msg.indexOf('!!') < 0 ? '!!' + msg : msg);
     },
 
+    getFocusValidationMessage: function(){
+        var error = this.getValidationError();
+        if(error){
+            return this._resolveErrorMessage(error);
+        }
+        var warnings = this.getValidationWarnings();
+        if(warnings && warnings.length > 0){
+            var that = this;
+            return warnings.map(function(warning){
+                return that._resolveErrorMessage(warning);
+            }).join('<br />');
+        }
+        return null;
+    },
+
     isDisabled:function(){
         return this.getAttributeFromDatasource('disabled');
     },
