@@ -901,6 +901,9 @@ dojo.declare("gnr.widgets.Tree", gnr.widgets.baseDojo, {
             }
             var identity = this.model.store.getIdentity(currNode);
             treeNode = this._itemNodeMap[identity];
+            if (!treeNode){
+                return;
+            }
             curr = currNode.getValue('static');
             if (i < pathList.length - 1) {
                 if (!treeNode.isExpanded) {
