@@ -94,7 +94,7 @@ dojo.declare("gnr.GnrDomHandler", null, {
         style.disabled = false; //to control why appending child style change disable attr
     },
     loadCss: function(url, cssTitle, cb, avoidCache) {
-        this._settleLoad(this._loadElement(url, 'css', avoidCache), cb);
+        this._settleLoad(this._loadElement(url, 'css', avoidCache, 'screen'), cb);
     },
     loadJs: function(url, cb, avoidCache) {
         this._settleLoad(this._loadElement(url, 'js', avoidCache), cb);
@@ -113,7 +113,7 @@ dojo.declare("gnr.GnrDomHandler", null, {
         }
         return this._loadElement(url, type, noCache);
     },
-    _loadElement: function(url, type, noCache) {
+    _loadElement: function(url, type, noCache, media) {
         // One <script>/<link> per URL: every caller shares the promise of the first one.
         // noCache makes the URL unique by design, so it never joins the map; a failed
         // load leaves it, so the next caller retries.
@@ -134,7 +134,9 @@ dojo.declare("gnr.GnrDomHandler", null, {
             element = document.createElement('link');
             element.type = 'text/css';
             element.rel = 'stylesheet';
-            element.media = 'screen';
+            if(media){
+                element.media = media;
+            }
             element.href = url;
         }
         var loading = new Promise(function(resolve, reject){

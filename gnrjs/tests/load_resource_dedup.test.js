@@ -122,6 +122,14 @@ test('stylesheets are deduplicated too and resolve every caller', async () => {
     assert.deepEqual(called, ['first', 'second']);
 });
 
+test('loadCss keeps media=screen, loadResource leaves the stylesheet for every medium', () => {
+    const {dom, appended} = createPage();
+    dom.loadCss('/_rsrc/js_libs/croppie/croppie.css');
+    dom.loadResource('/_rsrc/common/js_plugins/chat/chat.css');
+    assert.equal(appended[0].media, 'screen');
+    assert.equal(appended[1].media, undefined);
+});
+
 test('the resource type is read from the path, ignoring the query string', async () => {
     const {dom, appended} = createPage();
     dom.loadResource('/_rsrc/js_libs/jodit/jodit.min.css?mtime=3');
