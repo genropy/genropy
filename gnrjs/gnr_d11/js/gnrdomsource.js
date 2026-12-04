@@ -2200,11 +2200,12 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
 
     setValidatedValue: function(value){
         // a validator changed the value: a dojo widget shows it and writes it back,
-        // a widget-less gnrwdg (e.g. checkBoxText without popup) gets it from its datapath
+        // a widget-less gnrwdg (e.g. checkBoxText without popup) gets it from its datapath.
+        // A literal value has no datapath and is skipped; doTrigger=true keeps this node among the triggered ones
         if (this.widget) {
             this.widget.setValue(value);
-        } else if (this.attr.value) {
-            this.setRelativeData(this.attr.value, value);
+        } else {
+            this.setAttributeInDatasource('value', value, true);
         }
     },
 
