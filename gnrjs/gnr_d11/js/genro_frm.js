@@ -636,7 +636,7 @@ dojo.declare("gnr.GnrFrmHandler", null, {
             var result = genro.vld.validate(sourceNode, value);
             //console.log("value: " +value+" result: "+ result.toSource());
             if (result['modified']) {
-                sourceNode.widget.setValue(result['value']);
+                sourceNode.setValidatedValue(result['value']);
             }
             sourceNode.setValidationError(result);
             sourceNode.updateValidationStatus();
@@ -2351,7 +2351,7 @@ dojo.declare("gnr.GnrFrmHandler", null, {
                 sourceNode = genro.src.nodeBySourceNodeId(node_identifiers[idx]);
                 let result = genro.vld.validate(sourceNode, sourceNode.getAttributeFromDatasource('value'));
                 if (result['modified']) {
-                    sourceNode.widget.setValue(result['value']);
+                    sourceNode.setValidatedValue(result['value']);
                 }
                 sourceNode.setValidationError(result);
             })

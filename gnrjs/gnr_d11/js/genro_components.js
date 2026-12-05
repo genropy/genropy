@@ -6383,6 +6383,9 @@ dojo.declare("gnr.widgets.CheckBoxText", gnr.widgets.gnrwdg, {
             return;
         }
         var result = genro.vld.validate(sourceNode,this.getValue(),userChange);
+        if(result['modified']){
+            sourceNode.setValidatedValue(result['value']);
+        }
         sourceNode.setValidationError(result);
         sourceNode.updateValidationStatus();
     },
