@@ -25,11 +25,13 @@ from gnr.core.gnrdict import dictExtract
 from gnr.web.gnrbaseclasses import BaseComponent
 from gnr.web.gnrwebstruct import struct_method
 from gnr.core.gnrdecorator import public_method,extract_kwargs
+from gnr.lib.gnrheif import HEIF_EXTENSIONS
 
 
 DEFAULT_DROPAREA_LABEL = '<div>[!!Drop document here]</div><div>[!!or double click to upload]</div>'
 
-IMAGES_EXT = ('.png','.jpg','.jpeg','.gif','.webp')
+# HEIF files are served as a JPEG preview (heif_preview), so they open as images
+IMAGES_EXT = ('.png','.jpg','.jpeg','.gif','.webp') + tuple(f'.{ext}' for ext in HEIF_EXTENSIONS)
 VIDEOS_EXT = ('.mp4','.webm','.mov','.m4v')
 UNPLAYABLE_VIDEOS_EXT = ('.avi','.mpg','.mpeg','.wmv','.mkv','.flv')
 NO_PREVIEW_EXT = ('.doc','.docx','.xls','.xlsx','.ppt','.pptx','.odt','.ods','.odp','.rtf',
