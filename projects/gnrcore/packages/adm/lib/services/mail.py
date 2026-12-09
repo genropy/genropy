@@ -53,7 +53,8 @@ class AdmMailService(MailService):
                             template_id=None,table=None,template_code=None,
                             template = None,attachments=None,to_address=None,subject=None,
                             cc_address=None,bcc_address=None,from_address=None,
-                            extra_kwargs=None, reply_to=None, priority=None, **kwargs):
+                            extra_kwargs=None, reply_to=None, priority=None, language=None, **kwargs):
+        data_localized = None
         if template:
             if isinstance(template,Bag):
                 tpl = template
@@ -63,14 +64,17 @@ class AdmMailService(MailService):
                                                                                 columns=f'${template["field"]}',
                                                                                 bagFields=True)
         elif template_id:
-            tpl,table = self.parent.db.table('adm.userobject').readColumns(pkey=template_id,columns='$data,$tbl',bagFields=True)
+            tpl,data_localized,table = self.parent.db.table('adm.userobject').readColumns(pkey=template_id,
+                                                                columns='$data,$data_localized,$tbl',bagFields=True)
         elif template_code and table:
-            tpl = self.parent.db.table('adm.userobject').readColumns(where='$tbl=:tb AND $code=:tc AND $objtype=:ot',
+            tpl,data_localized = self.parent.db.table('adm.userobject').readColumns(where='$tbl=:tb AND $code=:tc AND $objtype=:ot',
                                                              ot='template',tc=template_code,tb=table,
-                                                             columns='$data',bagFields=True)
+                                                             columns='$data,$data_localized',bagFields=True)
         else:
             raise GnrException('missing parameters for getting template')
         tpl = Bag(tpl)
+        if language and data_localized:
+            tpl = Bag(data_localized)[language] or tpl
         metadata = tpl['metadata']
         compiled = tpl['compiled']
         email_compiled = metadata['email_compiled']

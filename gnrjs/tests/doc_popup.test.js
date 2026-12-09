@@ -73,6 +73,7 @@ function createPage() {
         getData: (p) => data[p],
         setData: (p, v) => { data[p] = v; },
         publish: (topic, kw) => published.push([topic, kw]),
+        buildContextUrl: (url) => (data['gnr.dbstore'] ? '/' + data['gnr.dbstore'] + url : url),
         addParamsToUrl: (url, params) => url + '?' + Object.keys(params)
             .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
             .map((k) => k + '=' + encodeURIComponent(params[k])).join('&')
@@ -505,4 +506,14 @@ test('Save reads the editor itself: its datapath is written only on blur', async
     dlg.built.find(([, , attrs]) => attrs && attrs.label === '!!Save')[2].action();
     await flush();
     assert.equal(page.requests.at(-1).params.markdown, 'Typed, not blurred');
+});
+
+test('on a store page every doc request goes to the sys/ep_doc of the store', async () => {
+    const page = createPage();
+    page.data['gnr.dbstore'] = 's1';
+    page.responses.push([200, {docs: {'field:adm.user:username': {language: 'it', mtime: 1}}, editable: []}]);
+    page.genro.dlg.docTrack(page.newIcon(), 'field:adm.user:username');
+    await settle();
+    assert.equal(page.requests[0].url, '/s1/sys/ep_doc');
+    assert.ok(page.genro.dlg.docAssetUrl('field:adm.user:username', 'a.png').startsWith('/s1/sys/ep_doc?address='));
 });

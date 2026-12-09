@@ -868,6 +868,7 @@ class LoginComponent(BaseComponent):
         mailservice = self.getService('mail')
         if tpl_userconfirm_id:
             mailservice.sendUserTemplateMail(record_id=recordBag,template_id=tpl_userconfirm_id,
+                                             language=recordBag['language'],
                                              html=True,**self._immediate_message_parameters())
         else:
             body = self.loginPreference('confirm_user_tpl') or 'Dear $greetings to confirm click $link'
@@ -905,6 +906,7 @@ class LoginComponent(BaseComponent):
             try:
                 if tpl_new_password_id:
                     mailservice.sendUserTemplateMail(record_id=recordBag,template_id=tpl_new_password_id,
+                                                     language=recordBag['language'],
                                                      html=True,**self._immediate_message_parameters())
                 else:
                     mailservice.sendmail_template(recordBag,to_address=to_address,

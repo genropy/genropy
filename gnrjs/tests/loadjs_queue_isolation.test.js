@@ -39,16 +39,20 @@ function createPage() {
     return {dom, scripts, logged};
 }
 
-test('a queued callback that throws does not stop the next ones on the same script', () => {
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('a queued callback that throws does not stop the next ones on the same script', async () => {
     const {dom, scripts, logged} = createPage();
     const called = [];
     dom.loadJs('/_rsrc/js_libs/jodit/jodit.min.js', () => { called.push('first'); throw new Error('detached'); });
     dom.loadJs('/_rsrc/js_libs/jodit/jodit.min.js', () => { called.push('second'); });
     assert.equal(scripts.length, 1);
     scripts[0].onload();
+    await settle();
     assert.deepEqual(called, ['first', 'second']);
     assert.deepEqual(logged, ['detached']);
     dom.loadJs('/_rsrc/js_libs/jodit/jodit.min.js', () => { called.push('after load'); });
+    await settle();
     assert.deepEqual(called, ['first', 'second', 'after load']);
     assert.equal(scripts.length, 1);
 });

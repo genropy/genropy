@@ -264,45 +264,42 @@ dojo.declare("gnr.widgets.MDEditor", gnr.widgets.baseExternalWidget, {
         const colorCss  = "https://uicdn.toast.com/editor-plugin-color-syntax/3.0.3/toastui-editor-plugin-color-syntax.min.css";
         const colorJs   = "https://uicdn.toast.com/editor-plugin-color-syntax/3.0.3/toastui-editor-plugin-color-syntax.min.js";
         
-        const loadResource = (url, type) => new Promise((resolve) => {
-            if (type === 'js') { genro.dom.loadJs(url, resolve); }
-            else if (type === 'css') { genro.dom.loadCss(url, 'tuieditor', resolve); }
-        });
-        
         const wantColor = !(savedAttrs && savedAttrs.colorSyntax === false);
         const init = () => { this.ready = true; this.initialize(widget, savedAttrs, sourceNode); };
 
         // Ensure strict load order: Editor -> Picker -> Plugin
         if (!(window.toastui && window.toastui.Editor)) {
             Promise.resolve()
-                .then(() => loadResource(scriptUrl, 'js'))
-                .then(() => loadResource(cssUrl, 'css'))
-                .then(() => wantColor? loadResource(pickerCss, 'css') : null)
-                .then(() => wantColor? loadResource(pickerJs,  'js') : null)
-                .then(() => wantColor? loadResource(colorCss,  'css') : null)
-                .then(() => wantColor? loadResource(colorJs,   'js') : null)
+                .then(() => genro.dom.loadResource(scriptUrl))
+                .then(() => genro.dom.loadResource(cssUrl))
+                .then(() => wantColor? genro.dom.loadResource(pickerCss) : null)
+                .then(() => wantColor? genro.dom.loadResource(pickerJs) : null)
+                .then(() => wantColor? genro.dom.loadResource(colorCss) : null)
+                .then(() => wantColor? genro.dom.loadResource(colorJs) : null)
                 .then(() => {
                     // Sanity check: plugin expects window.tui.colorPicker
                     if (wantColor && !(window.tui && window.tui.colorPicker)) {
                         console.warn('[MDEditor] tui.colorPicker missing. Color Syntax plugin may fail.');
                     }
                     init();
-                });
+                })
+                .catch((error) => console.error(error.message));
         } else {
             // Editor already present. Load dependency then plugin in order
             const needPicker = wantColor && !(window.tui && window.tui.colorPicker);
             const needPlugin = wantColor && !(window.toastui && window.toastui.Editor && window.toastui.Editor.plugin && window.toastui.Editor.plugin.colorSyntax);
             Promise.resolve()
-                .then(() => needPicker ? loadResource(pickerCss, 'css') : null)
-                .then(() => needPicker ? loadResource(pickerJs,  'js')  : null)
-                .then(() => needPlugin ? loadResource(colorCss,  'css') : null)
-                .then(() => needPlugin ? loadResource(colorJs,   'js')  : null)
+                .then(() => needPicker ? genro.dom.loadResource(pickerCss) : null)
+                .then(() => needPicker ? genro.dom.loadResource(pickerJs)  : null)
+                .then(() => needPlugin ? genro.dom.loadResource(colorCss) : null)
+                .then(() => needPlugin ? genro.dom.loadResource(colorJs)  : null)
                 .then(() => {
                     if (!(window.tui && window.tui.colorPicker)) {
                         console.warn('[MDEditor] tui.colorPicker missing after load.');
                     }
                     init();
-                });
+                })
+                .catch((error) => console.error(error.message));
         }
     },
 
@@ -790,30 +787,11 @@ dojo.declare("gnr.widgets.codemirror", gnr.widgets.baseExternalWidget, {
             cb();
             return;
         }
-        // Dedupe concurrent loads: several editors created in the same tick all see
-        // !window.CodeMirror6 and would each append a <script> via loadJs (which does
-        // not dedupe). The bundle would then run twice, instantiating a second
-        // @codemirror/state and breaking instanceof checks across editors ("multiple
-        // instances of @codemirror/state are loaded"). Queue callbacks behind a single
-        // in-flight load instead. The handler is a singleton (gnr.wdg caches it), so
-        // this state is shared across every codemirror editor on the page.
-        this._cm6PendingCbs = this._cm6PendingCbs || [];
-        this._cm6PendingCbs.push(cb);
-        if(this._cm6Loading){
-            return;
-        }
-        this._cm6Loading = true;
-        var that = this;
         // mtime-based cache-buster: server publishes the file mtime via gnr.vendoredMtime
         // so the browser refetches the bundle whenever it gets rebuilt.
         var mtime = genro.getData('gnr.vendoredMtime.codemirror6') || 0;
         var url = '/_rsrc/js_libs/codemirror6/codemirror6.bundle.js' + (mtime ? '?mtime=' + mtime : '');
-        genro.dom.loadJs(url, function(){
-            that._cm6Loading = false;
-            var cbs = that._cm6PendingCbs;
-            that._cm6PendingCbs = [];
-            for(var i = 0; i < cbs.length; i++){ cbs[i](); }
-        });
+        genro.dom.loadJs(url, cb);
     },
     buildExtensions: function(cmAttrs, sourceNode){
         var CM = window.CodeMirror6;

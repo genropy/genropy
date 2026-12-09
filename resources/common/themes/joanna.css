@@ -51,6 +51,9 @@ body {
     /* --- Formlet-specific overrides --- */
     --formlet-label-font-weight: normal;
 
+    /* --- A transparent group bar reads as spacing: a little lower than the default --- */
+    --groupbar-min-height: calc(var(--font-size) * 2);
+
     /* --- Buttons: filled and tonal (accent-color #007AFF) --- */
     --btn-filled-hover-bg:    #0061CC; /* #007AFF 80% + black */
     --btn-filled-pressed-bg:  #004FA6; /* #007AFF 65% + black */

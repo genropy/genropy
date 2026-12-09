@@ -6265,6 +6265,12 @@ dojo.declare("gnr.widgets.CheckBoxText", gnr.widgets.gnrwdg, {
         }else{
             table_kw['tooltip']=objectPop(kw,'tooltip');
             objectExtract(originalKwargs,'table,values,cols,identifier,labelAttribute,popup') //belongs to cbtext
+            objectExtract(kw,'validate_*');
+            var validations = objectExtract(originalKwargs,'validate_*',null,true);
+            if(objectNotEmpty(validations)){
+                objectUpdate(sourceNode.attr,validations);
+                sourceNode.setValidations();
+            }
             objectUpdate(table_kw,originalKwargs);
         }
         gnrwdg.rootNode = rootNode;
@@ -6365,6 +6371,39 @@ dojo.declare("gnr.widgets.CheckBoxText", gnr.widgets.gnrwdg, {
         this.setValues(this.getRemoteValuesFromQuery());
     },
 
+    gnrwdg_catch_validate:function(value,kw,trigger_reason){
+        if((trigger_reason=='node') || (kw.reason=='resolver')){
+            this.validate();
+        }
+    },
+
+    gnrwdg_validate:function(userChange){
+        var sourceNode = this.sourceNode;
+        if(!sourceNode.hasValidations()){
+            return;
+        }
+        var result = genro.vld.validate(sourceNode,this.getValue(),userChange);
+        sourceNode.setValidationError(result);
+        sourceNode.updateValidationStatus();
+    },
+
+    gnrwdg_validateFromDatasource:function(value,trigger_reason){
+        var sourceNode = this.sourceNode;
+        if(!sourceNode.hasValidations()){
+            return;
+        }
+        var formHandler = sourceNode.getFormHandler();
+        if(formHandler){
+            formHandler.validateFromDatasource(sourceNode,value,trigger_reason);
+        }else{
+            this.validate();
+        }
+    },
+
+    gnrwdg_validationDomNode:function(){
+        return this.tblNode? this.tblNode.domNode : null;
+    },
+
     gnrwdg_cbgroupReason:function(){
         return 'cbgroup_'+this.sourceNode._id;
     },
@@ -6400,6 +6439,7 @@ dojo.declare("gnr.widgets.CheckBoxText", gnr.widgets.gnrwdg, {
             return;
         }
         this.alignCheckedValues();
+        this.validateFromDatasource(value,trigger_reason);
     },
 
     gnrwdg_isValidValue:function(value,splitter){
@@ -6567,6 +6607,7 @@ dojo.declare("gnr.widgets.CheckBoxText", gnr.widgets.gnrwdg, {
         }else{
             sourceNode.setRelativeData(sourceNode.attr.value,labels.length>0?labels.join(separator):null,fkw,null,this.cbgroupReason(),null,{_updattr:true});
         }
+        this.validate(true);
     },
 
     cell_onCreating:function(gridEditor,colname,colattr) {

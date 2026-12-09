@@ -108,7 +108,7 @@ class Form(BaseComponent):
 
     def th_form(self, form):
         bc = form.center.borderContainer(datapath='.record')
-        self.objectParameters(bc.roundedGroup(title='!![en]Object parameters', region='top', height='150px'))
+        self.objectParameters(bc.contentPane(region='top'))
         self.objectResourceForm(bc.stackContainer(region='center', selectedPage='^.objtype', margin='2px'))
         
     def objectResourceForm(self,sc):
@@ -138,19 +138,32 @@ class Form(BaseComponent):
     def objectResource_template(self,bc, **kwargs):
         bc.dataFormula('#FORM.is_mail', 'is_mail?"*":null', is_mail='^#FORM.record.is_mail')
         bc.dataFormula('#FORM.is_print', 'is_print?true:null', is_print='^#FORM.record.is_print')
-        bc.dataFormula('#FORM.paletteCode', "pkey?'template_editor_'+pkey:null", pkey='^#FORM.pkey')
-        bc.roundedGroup(title='!![en]Template management', overflow_y='auto').templateChunk(
-                                        template='^#FORM.record.data',
-                                        editable=True,
-                                        height='100%',
-                                        min_height='400px',
-                                        table='^#FORM.record.tbl',
-                                        selfsubscribe_onChunkEdit='this.form.save();',
-                                        emailChunk='^#FORM.is_mail',
-                                        showLetterhead='^#FORM.is_print',
-                                        paletteCode='^#FORM.paletteCode',
-                                        padding='5px', overflow='auto',
-                                        )
+        languages = self.db.table('adm.language').query(columns='$code', order_by='$code').fetch()
+        if not languages:
+            bc.dataFormula('#FORM.paletteCode', "pkey?'template_editor_'+pkey:null", pkey='^#FORM.pkey')
+            self._userobjectTemplateChunk(bc.roundedGroup(title='!![en]Template management', overflow_y='auto'),
+                                          field='data', paletteCode='^#FORM.paletteCode')
+            return
+        tc = bc.tabContainer(region='center', margin='2px')
+        variants = [('base', '!![en]Base', 'data')]
+        variants += [(r['code'], r['code'].upper(), f'data_localized.{r["code"]}') for r in languages]
+        for code, title, field in variants:
+            bc.dataFormula(f'#FORM.paletteCode_{code}', f"pkey?'template_editor_'+pkey+'_{code}':null",
+                           pkey='^#FORM.pkey')
+            self._userobjectTemplateChunk(tc.contentPane(title=title),
+                                          field=field, paletteCode=f'^#FORM.paletteCode_{code}')
+
+    def _userobjectTemplateChunk(self, pane, field=None, paletteCode=None):
+        pane.templateChunk(template=f'^#FORM.record.{field}',
+                           editable=True,
+                           height='100%',
+                           min_height='400px',
+                           table='^#FORM.record.tbl',
+                           selfsubscribe_onChunkEdit='this.form.save();',
+                           emailChunk='^#FORM.is_mail',
+                           showLetterhead='^#FORM.is_print',
+                           paletteCode=paletteCode,
+                           padding='5px', overflow='auto', style='box-sizing:border-box;')
 
     def objectResource_dash_groupby(self,bc, **kwargs):
         pass

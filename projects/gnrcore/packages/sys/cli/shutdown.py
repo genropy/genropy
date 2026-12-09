@@ -47,7 +47,7 @@ def main(instance):
         logger.error('Unable to reach the gnrdaemon of %s: %s', instance.instanceName, e)
         sys.exit(2)
     if options.command == 'init':
-        logger.warning('Shutdown announced for %s', deadline.strftime('%Y-%m-%d %H:%M:%S'))
+        logger.warning('Shutdown announced for %s', deadline.astimezone().strftime('%Y-%m-%d %H:%M:%S'))
     elif pending:
         logger.warning('Shutdown cancelled')
     else:

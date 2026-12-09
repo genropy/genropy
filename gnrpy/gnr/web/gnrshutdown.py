@@ -7,7 +7,7 @@ the browser.
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 SHUTDOWN_KEY = 'SHUTDOWN'
 SHUTDOWN_GRACE_SECONDS = 60
@@ -29,7 +29,7 @@ def parse_delay(text):
 
 def announce_shutdown(store, seconds, reason):
     """Write the announcement in ``store`` and return its deadline."""
-    deadline = datetime.now() + timedelta(seconds=seconds)
+    deadline = datetime.now(timezone.utc) + timedelta(seconds=seconds)
     with store as global_store:
         global_store.setItem(SHUTDOWN_KEY, dict(deadline=deadline, reason=reason))
     return deadline
@@ -52,10 +52,14 @@ def shutdown_notice(entry, now=None):
     Past the deadline the seconds left stay 0 for SHUTDOWN_GRACE_SECONDS, so a
     page that pings late still sees the deadline go by and does not take the
     end of the notice for a cancellation. After that the entry is ignored, as
-    is a stale one restored with the register after a restart."""
-    if not entry:
+    is a stale one restored with the register after a restart.
+
+    The deadline is in UTC, so a change of daylight saving time or of TZ
+    between processes does not move it; a naive deadline written before that
+    is long past its grace period and is ignored."""
+    if not entry or entry['deadline'].tzinfo is None:
         return None
-    seconds_left = (entry['deadline'] - (now or datetime.now())).total_seconds()
+    seconds_left = (entry['deadline'] - (now or datetime.now(timezone.utc))).total_seconds()
     if seconds_left <= -SHUTDOWN_GRACE_SECONDS:
         return None
     return dict(reason=entry['reason'], seconds_left=round(max(0, seconds_left), 1))

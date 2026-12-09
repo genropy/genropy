@@ -38,3 +38,13 @@ class GnrCustomWebPage(object):
         """toolbarPosition='bottom': the same bar under the viewer"""
         form = self._templateForm(pane, 'atcMultiButtonBottom')
         form.center.contentPane().attachmentMultiButtonFrame(toolbarPosition='bottom')
+
+    def test_2_hiddenStackPage(self, pane):
+        """The frame sits in a stack page that is hidden when the form is built: pick a template,
+        switch to Attachments, the viewer or the drop area fills the page."""
+        form = self._templateForm(pane, 'atcMultiButtonStack')
+        frame = form.center.framePane()
+        frame.top.slotBar('*,stackButtons,*')
+        sc = frame.center.stackContainer()
+        sc.contentPane(title='Record').div('^.record.name', padding='10px')
+        sc.contentPane(title='Attachments').attachmentMultiButtonFrame()
