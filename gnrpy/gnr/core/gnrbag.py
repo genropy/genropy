@@ -2334,7 +2334,7 @@ class Bag(GnrObject):
 
     def fromJson(self,json,listJoiner=None):
         if isinstance(json,str):
-            json = json.loads(json)
+            json = gnrstring.fromJson(json)
         if not (isinstance(json,list) or isinstance(json,dict)):
             json = dict(value = json)
         self._nodes[:] = self._fromJson(json,listJoiner=listJoiner)._nodes

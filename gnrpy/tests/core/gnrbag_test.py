@@ -838,3 +838,25 @@ class TestBagDiff(object):
         assert unstyled(old.diffHtml(new)) == (
             '<ul><li>x<ul><li>a.b #0: <del>1</del> &rarr; <ins>2</ins></li></ul></li>'
             '<li>+ c?d #1: 3</li></ul>')
+
+
+class TestBagFromJson(object):
+    def test_from_json_string_matches_dict(self):
+        from_string = Bag()
+        from_string.fromJson('{"a": 1, "b": {"c": "x"}}')
+        from_dict = Bag()
+        from_dict.fromJson({'a': 1, 'b': {'c': 'x'}})
+        assert from_string == from_dict
+        assert from_string['b.c'] == 'x'
+
+    def test_from_json_string_roundtrip(self):
+        source = Bag()
+        source['name'] = 'foo'
+        source['day'] = datetime.date(2024, 1, 12)
+        source.setItem('qty', 3, unit='pcs')
+        result = Bag()
+        result.fromJson(source.toJson())
+        assert result['name'] == 'foo'
+        assert result['day'] == datetime.date(2024, 1, 12)
+        assert result['qty'] == 3
+        assert result.getAttr('qty', 'unit') == 'pcs'
