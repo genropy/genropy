@@ -628,7 +628,7 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
                        cell.field !== '_right_in_icon';
             }) : [];
             var fluid = views.length === 1 && !this.autoWidth && cells.length === 1 &&
-                        cells[0].rowTemplate && cells[0].unitWidth === '100%' &&
+                        (cells[0].rowTemplate || cells[0]._customGetter) && cells[0].unitWidth === '100%' &&
                         !cells[0]._explicitMinWidth &&
                         dojo.style(view.headerNode, 'display') === 'none';
             dojo.toggleClass(view.domNode, 'gnrTemplateGridView', Boolean(fluid));
