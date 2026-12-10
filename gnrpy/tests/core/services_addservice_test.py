@@ -42,7 +42,7 @@ def make_site():
         debug=False,
         getStatic=lambda name: None,
         default_page=None,
-        gnrapp=SimpleNamespace(packages={}, experimentalFlag=lambda group, name: False),
+        gnrapp=SimpleNamespace(packages={}, experimentalFlag=lambda group, name, default=False: False),
 
     )
     site.resource_loader = ResourceLoader(site)
