@@ -81,6 +81,15 @@ class TestExperimentalOnTheApp(BaseGnrTest):
         assert app.experimentalFlag('page', 'page_class_cache') is True
         assert app.experimentalFlag('db', 'next_sql_compiler') is False
 
+    def test_default_applies_only_to_a_missing_tag(self, instance_folder):
+        """``no_mako`` is explicitly False in the file: the default does not
+        override it. ``next_sql_compiler`` and ``dojo_xhr_patch`` are missing."""
+        app = GnrApp(instance_folder)
+        assert app.experimentalFlag('page', 'no_mako', default=True) is False
+        assert app.experimentalFlag('db', 'next_sql_compiler', default=True) is True
+        assert app.experimentalValue('page', 'dojo_xhr_patch') is None
+        assert app.experimentalValue('page', 'dojo_xhr_patch', default='fetch') == 'fetch'
+
     def test_command_line_is_read_by_the_accessors(self, instance_folder):
         app = GnrApp(instance_folder, custom_config=experimentalConfig(
             'db.next_sql_compiler,page.dojo_xhr_patch=fetch'))

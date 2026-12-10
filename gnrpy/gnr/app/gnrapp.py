@@ -1057,17 +1057,21 @@ class GnrApp(object):
             'dbname': parsed.path.lstrip('/'),
         }
     
-    def experimentalValue(self, group, name):
+    def experimentalValue(self, group, name, default=None):
         """A setting from the ``<experimental>`` tag of instanceconfig.xml.
 
         ``<experimental><page remoteForm="delayed"/></experimental>`` is read
-        as ``experimentalValue('page', 'remoteForm')``; a missing tag is ``None``.
+        as ``experimentalValue('page', 'remoteForm')``; a missing tag is ``default``.
         """
-        return self.config['experimental.%s?%s' % (group, name)]
+        value = self.config['experimental.%s?%s' % (group, name)]
+        return default if value is None else value
 
-    def experimentalFlag(self, group, name):
-        """A boolean switch from the ``<experimental>`` tag: a missing tag is ``False``."""
-        return boolean(self.experimentalValue(group, name))
+    def experimentalFlag(self, group, name, default=False):
+        """A boolean switch from the ``<experimental>`` tag: a missing tag is ``default``.
+
+        A feature on by default is switched off with an explicit ``"False"``.
+        """
+        return boolean(self.experimentalValue(group, name, default=default))
 
     def init(self, db_attrs=None, restorepath=None):
         """Initiate a :class:`GnrApp`
