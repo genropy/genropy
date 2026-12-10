@@ -186,7 +186,8 @@ Tags
     * ``remoteForm``: default for the ``remote`` option of the table handler forms,
       ``onEnter`` or ``delayed``; a form passing ``remote=`` overrides it.
     * ``dojo_xhr_patch``: transport of the supported asynchronous Dojo HTTP requests.
-      Only ``fetch`` replaces the original XHR transport; see
+      ``fetch`` is the default, also when the attribute is absent; any other value,
+      such as ``disabled``, keeps the original XHR transport; see
       ``docs/development/dojo-xhr-patch.md``.
 
     ``<db>`` switches:
