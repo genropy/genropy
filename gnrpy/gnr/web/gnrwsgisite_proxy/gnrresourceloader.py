@@ -25,8 +25,8 @@ from gnr.core.gnrclasses import GnrMixinError,GnrMixinNotFound
 from gnr.core.gnrlang import uniquify
 from gnr.web import logger
 
-# Experimental page-class cache (instanceconfig.xml
-# ``<experimental><page page_class_cache="True"/></experimental>``): a page's
+# Page-class cache, on by default (instanceconfig.xml
+# ``<experimental><page page_class_cache="False"/></experimental>`` turns it off): a page's
 # class is a function of values fixed at the page's birth (module, main
 # package, plugin/custom mixins), so the first build can serve every later
 # request of the same page. Entries are keyed by ``(page_id, module_path)``:
@@ -51,7 +51,7 @@ class ResourceLoader(object):
         self.default_path = self.site.default_page and self.site.default_page.split('/')
         self._page_class_cache = OrderedDict()
         self._page_class_cache_lock = Lock()
-        self._page_class_cache_enabled = self.gnrapp.experimentalFlag('page', 'page_class_cache')
+        self._page_class_cache_enabled = self.gnrapp.experimentalFlag('page', 'page_class_cache', default=True)
 
     def page_class_cache_enabled(self):
         """The experimental flag, fixed for the life of the process."""
@@ -168,7 +168,7 @@ class ResourceLoader(object):
     def get_page_class(self, basepath=None,relpath=None, pkg=None, plugin=None,avoid_module_cache=None,request_args=None,request_kwargs=None, page_factory=None):
         """Build the page class for a request — or serve the page's cached one.
 
-        With the experimental ``page_class_cache`` flag on, a request
+        Unless ``page_class_cache`` is switched off, a request
         that names a ``page_id`` reuses the class built at that page's birth,
         provided it asks for the same module: the key is the pair, because a
         page_id is only ever validated against the connection. An explicit

@@ -36,10 +36,11 @@ class _FakeApp:
         self.flag = flag
         self.flag_reads = 0
 
-    def experimentalFlag(self, group, name):
+    def experimentalFlag(self, group, name, default=False):
+        """``flag`` None stands for a missing tag, as in GnrApp."""
         assert (group, name) == ('page', 'page_class_cache')
         self.flag_reads += 1
-        return self.flag
+        return default if self.flag is None else self.flag
 
 
 class _FakeSite:
@@ -154,6 +155,11 @@ def test_drop_of_an_unknown_page_is_harmless():
 
 def test_flag_on_enables_the_cache():
     loader, _site = _loader(flag=True)
+    assert loader.page_class_cache_enabled() is True
+
+
+def test_missing_tag_enables_the_cache():
+    loader, _site = _loader(flag=None)
     assert loader.page_class_cache_enabled() is True
 
 
