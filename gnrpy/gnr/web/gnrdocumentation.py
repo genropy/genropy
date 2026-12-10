@@ -17,7 +17,8 @@ Each file opens with a YAML front matter (`id`, `title`, `type`, `updated`,
 `author`), so the same files build the Sphinx reference through myst-parser.
 The docs go in the `inlinedoc` storage, a folder of the instance unless a
 storage service named `inlinedoc` is configured (siteconfig or sys.service),
-e.g. an S3 bucket. It is a private storage: no url serves it, only sys/ep_doc.
+e.g. an S3 bucket, or an `instance` root storage is (then `instance:inlinedoc`).
+It is a private storage: no url serves it, only sys/ep_doc.
 """
 
 import base64
