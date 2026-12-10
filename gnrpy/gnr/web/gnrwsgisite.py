@@ -886,13 +886,13 @@ class GnrWsgiSite(object):
         if not path_list or not self.storageType(path_list):
             return None
         node = self.storageNodeFromPathList(path_list)
-        if node is None or self.storage_handler.isPrivateStorage(node.service.service_name):
+        if node is None or self.storage_handler.isPrivateNode(node):
             return None
         return node
 
     def storageDispatcher(self,path_list,environ,start_response,storageType=None,**kwargs):
         storageNode = self.storageNodeFromPathList(path_list, storageType)
-        if storageNode is None or self.storage_handler.isPrivateStorage(storageNode.service.service_name):
+        if storageNode is None or self.storage_handler.isPrivateNode(storageNode):
             return self.not_found_exception(environ, start_response)
         exists = storageNode.exists
         if not exists and '_lazydoc' in kwargs:

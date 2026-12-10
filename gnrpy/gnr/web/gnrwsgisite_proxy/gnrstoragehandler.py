@@ -294,6 +294,46 @@ class BaseStorageHandler:
         params = self.getStorageParameters(storage_name) or {}
         return storage_name in self.PRIVATE_STORAGES or boolean(params.get('private'))
 
+    def isPrivateNode(self, node):
+        """A node is private when its storage is, or when it falls inside a private
+        storage nested in the storage that serves it, whatever storage name reaches
+        it. A public storage nested inside a private one (home inside instance)
+        stays served."""
+        service = node.service
+        if self.isPrivateStorage(service.service_name):
+            return True
+        service_root = self._storageLocation(service, getattr(service, 'base_path', None))
+        if service_root is None:
+            return False
+        node_location = self._storageLocation(service, node.internal_path)
+        private_names = set(self.PRIVATE_STORAGES)
+        private_names.update(name for name, params in self.storage_params.items()
+                             if boolean(params.get('private')))
+        for storage_name in private_names:
+            private_service = self.storage(storage_name)
+            private_root = self._storageLocation(private_service,
+                                                 getattr(private_service, 'base_path', None))
+            if private_root and self._locationContains(service_root, private_root) \
+                    and self._locationContains(private_root, node_location):
+                return True
+        return False
+
+    def _storageLocation(self, service, path):
+        """(location_identifier, path) of a path of a service, None for a service
+        with no location of its own (symbolic, unconfigured)"""
+        identifier = service.location_identifier
+        if path is None or identifier is None:
+            return None
+        if identifier == 'localfs':
+            return identifier, os.path.realpath(path)
+        return identifier, path.strip('/')
+
+    def _locationContains(self, outer, inner):
+        if inner is None or outer[0] != inner[0]:
+            return False
+        root, path = outer[1], inner[1]
+        return not root or path == root or path.startswith('%s/' % root.rstrip('/'))
+
     def getAllStorageParameters(self):
         """Get all storage parameters.
 
