@@ -10,6 +10,7 @@ import os
 
 import pytest
 
+from gnr.app.api_engine import ApiEngine
 from gnr.app.gnrapp import GnrApp
 
 CODE = 'LOC2013'
@@ -33,6 +34,7 @@ def db(sqlite_temp_dir):
 @pytest.mark.parametrize('language,expected', [
     ('fr', 'Base'),
     ('en', 'English'),
+    ('EN', 'English'),
     ('it', 'Base'),
     (None, 'Base'),
 ])
@@ -51,3 +53,17 @@ def test_filter_localized_column_under_unknown_language(db):
         rows = tbl.query(columns='$code', where='$description=:d',
                          d='Base').fetch()
     assert [r['code'] for r in rows] == [CODE]
+
+
+@pytest.mark.parametrize('language,expected', [
+    ('EN', 'English'),
+    ('en', 'English'),
+    ('fr', 'Base'),
+])
+def test_api_query_reads_the_variant_regardless_of_case(db, language, expected):
+    # the API passes its language through as received (#2025)
+    result = ApiEngine(db.application).run_query(
+        'invc.payment_type', columns='$code,$description',
+        where='$code=:code', sqlparams=dict(code=CODE), language=language)
+    assert result['error'] is None
+    assert [r['description'] for r in result['rows']] == [expected]

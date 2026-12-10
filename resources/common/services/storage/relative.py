@@ -47,7 +47,12 @@ class Service(StorageService):
         self.parent = parent
         self.parent_service_name = parent_service
         self.relative_path = (relative_path or '').strip('/')
-        self.parent_service = self._resolveParentService(parent_service)
+        if '..' in self.relative_path.split('/'):
+            logger.warning('Relative storage service on %s points outside its parent service',
+                           self.relative_path)
+            self.parent_service = None
+        else:
+            self.parent_service = self._resolveParentService(parent_service)
         if self.parent_service is None:
             #not configured yet: the service is browsable (and empty) but not writable,
             #so that the form where it gets configured does not fail on it
@@ -112,6 +117,12 @@ class Service(StorageService):
         if not self.relative_path:
             return parent_base_path
         return '%s/%s' % (parent_base_path.rstrip('/'), self.relative_path)
+
+    def internal_path(self, *args, **kwargs):
+        if '..' in '/'.join(args).split('/'):
+            raise GnrException('Storage service %s cannot reach outside %s'
+                               % (self.service_name, self.relative_path or '/'))
+        return super().internal_path(*args, **kwargs)
 
     def parentServiceChanged(self):
         """Returns True if the parent service has been rebuilt after this service was built.
