@@ -1451,6 +1451,26 @@ class TestStorageHandler(BaseGnrDaemonTest):
         assert handler.isPrivateNode(self.site.storageNode('%s:inner/doc.md' % outer_name))
         assert not handler.isPrivateNode(self.site.storageNode('%s:doc.md' % outer_name))
 
+    def test_public_storage_nested_in_a_private_storage_stays_served(self):
+        """A private root with a public storage inside it (home inside instance):
+        the public storage is served, the private root is not."""
+        root_dir = os.path.join(self.test_dir, 'private_root')
+        os.makedirs(os.path.join(root_dir, 'home'), exist_ok=True)
+        os.makedirs(os.path.join(root_dir, 'inlinedoc'), exist_ok=True)
+        for relpath in ('home/open.md', 'inlinedoc/secret.md'):
+            with open(os.path.join(root_dir, relpath), 'w') as f:
+                f.write(relpath)
+        root_name = self._addStorage('priv_root_storage', implementation='local',
+                                     base_path=root_dir, private=True)
+        home_name = self._addStorage('pub_home_storage', implementation='relative',
+                                     parent_service=root_name, relative_path='home')
+        self._addStorage('priv_sibling_storage', implementation='relative',
+                         parent_service=root_name, relative_path='inlinedoc', private=True)
+        assert not self.storage_handler.isPrivateNode(self.site.storageNode('%s:open.md' % home_name))
+        assert self._dispatchStatus(['_storage', home_name, 'open.md']).startswith('200')
+        assert self._dispatchStatus(['_storage', root_name, 'home', 'open.md']).startswith('404')
+        assert self._dispatchStatus(['_storage', root_name, 'inlinedoc', 'secret.md']).startswith('404')
+
     def test_private_relative_storage_on_an_s3_bucket_root(self, s3_record):
         """The instance bucket declared on home, the private docs relative to home:
         the docs must not be served as home files. No request reaches the bucket."""
