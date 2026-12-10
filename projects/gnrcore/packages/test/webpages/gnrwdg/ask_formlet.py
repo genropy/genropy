@@ -2,12 +2,12 @@
 
 """Client formbuilder: legacy table vs formlet
 
-``genro.dev.formbuilder`` lays fields out in the legacy table (label on the
-left) unless ``formlet`` says otherwise. ``formlet=True`` / ``formlet=False``
-decides for one form; without it the form follows the experimental instance
-flag::
+``genro.dev.formbuilder`` lays fields out as a formlet unless ``formlet``
+says otherwise. ``formlet=True`` / ``formlet=False`` decides for one form;
+without it the form follows the experimental instance flag, on by default
+and switched off with::
 
-    <experimental><gui use_formlets_in_js_fb="true"/></experimental>
+    <experimental><gui use_formlets_in_js_fb="false"/></experimental>
 
 in ``instanceconfig.xml``. Ask and prompt dialogs, tooltip editors with
 ``fields``, the query parameters dialog and the dateTimeTextBox menu all go
