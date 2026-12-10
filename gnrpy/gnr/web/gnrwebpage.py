@@ -1466,7 +1466,7 @@ class GnrWebPage(GnrBaseWebPage):
         kwargs['websockets_url'] = '/websocket' if self.wsk_enabled else None
         kwargs['websockets_endpoint'] = self.async_endpoint if self.wsk_enabled else None
         kwargs['dojoXhrPatch'] = self.application.experimentalValue(
-            'page', 'dojo_xhr_patch') or ''
+            'page', 'dojo_xhr_patch', default='fetch') or ''
         kwargs['useFormletsInJsFb'] = self.application.experimentalFlag('gui', 'use_formlets_in_js_fb')
         kwargs['inlineDoc'] = self.application.experimentalFlag('gui', 'inlinedoc')
         self.getPwaIntegration(arg_dict)
