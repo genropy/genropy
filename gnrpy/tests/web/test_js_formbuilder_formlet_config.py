@@ -1,4 +1,7 @@
-"""The experimental instance flag owns the client default of genro.dev.formbuilder."""
+"""The experimental instance flag owns the client default of genro.dev.formbuilder.
+
+Without the tag the client formbuilder uses formlets.
+"""
 
 import json
 from types import MethodType, SimpleNamespace
@@ -41,7 +44,7 @@ def _page(config):
 
 
 @pytest.mark.parametrize('flag, expected', [
-    (None, False), ('true', True), ('True', True), ('false', False), ('', False)])
+    (None, True), ('true', True), ('True', True), ('false', False), ('', False)])
 def test_js_formbuilder_formlet_default_comes_from_experimental_flag(flag, expected):
     config = Bag()
     if flag is not None:
