@@ -1971,6 +1971,15 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             if(this.form){
                 this.form.updateInvalidField(this, this.attrDatapath('value'));
             }
+        }else if(this.gnrwdg && this.hasValidations()){
+            this.updateValidationClasses();
+            var domnode = this._validationDomNode();
+            if(domnode){
+                genro.dom.setClass(domnode,'dijitError',this.hasValidationError());
+            }
+            if(this.form){
+                this.form.updateInvalidField(this, this.attrDatapath('value'));
+            }
         }
     },
     checkOnChildBuilding:function(){
@@ -2177,10 +2186,9 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
         if(labelWrapper){
             genro.dom.setClass(labelWrapper,'innerLblWrapper_error',this.hasValidationError())
         }
-        if (this.widget.cellNode) {
-            var domnode = this.widget.cellNode;
-        } else {
-            var domnode = this.widget.focusNode; //(this.widget.stateNode||this.widget.domNode);
+        var domnode = this._validationDomNode(true);
+        if (!domnode && !this.widget) {
+            return;
         }
         if (this.isValidationRequired()) {
             genro.dom.addClass(domnode, 'gnrrequired');
@@ -2190,8 +2198,21 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
         this._updateErrorTooltip();
     },
 
+    _validationDomNode: function(focus){
+        if (this.widget) {
+            if (focus) {
+                return this.widget.cellNode || this.widget.focusNode;
+            }
+            return this.widget.domNode;
+        }
+        if (this.gnrwdg && this.gnrwdg.validationDomNode) {
+            return this.gnrwdg.validationDomNode();
+        }
+        return null;
+    },
+
     _updateErrorTooltip: function(){
-        var domNode = this.widget.domNode;
+        var domNode = this._validationDomNode();
         if(!domNode){
             return;
         }
@@ -2261,6 +2282,21 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             return _T(fallback);
         }
         return _T(msg.indexOf('!!') < 0 ? '!!' + msg : msg);
+    },
+
+    getFocusValidationMessage: function(){
+        var error = this.getValidationError();
+        if(error){
+            return this._resolveErrorMessage(error);
+        }
+        var warnings = this.getValidationWarnings();
+        if(warnings && warnings.length > 0){
+            var that = this;
+            return warnings.map(function(warning){
+                return that._resolveErrorMessage(warning);
+            }).join('<br />');
+        }
+        return null;
     },
 
     isDisabled:function(){

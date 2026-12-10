@@ -628,7 +628,7 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
                        cell.field !== '_right_in_icon';
             }) : [];
             var fluid = views.length === 1 && !this.autoWidth && cells.length === 1 &&
-                        cells[0].rowTemplate && cells[0].unitWidth === '100%' &&
+                        (cells[0].rowTemplate || cells[0]._customGetter) && cells[0].unitWidth === '100%' &&
                         !cells[0]._explicitMinWidth &&
                         dojo.style(view.headerNode, 'display') === 'none';
             dojo.toggleClass(view.domNode, 'gnrTemplateGridView', Boolean(fluid));
@@ -3116,7 +3116,8 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
     mixin_restoreSelectedRows:function(){
         this.selection.unselectAll();
         this.selectionKeeper('load');
-        if (this.autoSelect && (this.selection.selectedIndex < 0) && !this._pendingSelectionByAttr) {
+        // an empty store has no row to select: selecting one leaves a ghost the next load tries to restore
+        if (this.autoSelect && this.rowCount && (this.selection.selectedIndex < 0) && !this._pendingSelectionByAttr) {
             var sel = this.autoSelect === true ? 0 : this.autoSelect();
             this.selection.select(sel);
         }

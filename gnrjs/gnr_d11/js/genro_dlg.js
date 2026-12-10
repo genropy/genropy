@@ -983,7 +983,7 @@ dojo.declare("gnr.GnrDlgHandler", null, {
 
     docUrl: function(address, kw) {
         // the page of a doc address (sys/ep_doc), asked by this page
-        return genro.addParamsToUrl('/sys/ep_doc', objectUpdate({address: address,
+        return genro.addParamsToUrl(genro.buildContextUrl('/sys/ep_doc'), objectUpdate({address: address,
             language: genro.getData('gnr.language'), _calling_page_id: genro.page_id}, kw || {}));
     },
 
@@ -994,7 +994,7 @@ dojo.declare("gnr.GnrDlgHandler", null, {
     _docPost: function(params) {
         const body = new URLSearchParams(objectUpdate({language: genro.getData('gnr.language'),
                                                        _calling_page_id: genro.page_id}, params));
-        return fetch('/sys/ep_doc', {method: 'POST', body: body, credentials: 'same-origin'});
+        return fetch(genro.buildContextUrl('/sys/ep_doc'), {method: 'POST', body: body, credentials: 'same-origin'});
     },
 
     docTrack: function(domNode, address) {

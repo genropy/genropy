@@ -334,6 +334,19 @@ class TestDocumentation(BaseGnrTest):
         assert 'src="/sys/ep_doc?address=field%3Aadm.user%3Ausername&amp;asset=a.png&amp;' \
                '_calling_page_id=P_READER"' in doc['html']
 
+    def test_on_a_store_page_the_images_come_from_the_store(self):
+        self.store.save('field:adm.user:username', 'en', '![map](assets/a.png)')
+        page = self.endpoint()
+        page.db
+        page.dbstore = 's1'
+        self.site.currentPage = page
+        try:
+            doc = json.loads(page.rootPage(_calling_page_id='P_READER', address='field:adm.user:username',
+                                           _fragment=1))
+        finally:
+            self.site.currentPage = None
+        assert 'src="/s1/sys/ep_doc?address=field%3Aadm.user%3Ausername&amp;asset=a.png&amp;' in doc['html']
+
     def test_an_empty_doc_is_offered_to_its_documenter_only(self):
         assert isinstance(self.call(address='field:adm.user:email', _fragment=1), NotFound)
         doc = self.call('P_WRITER', address='field:adm.user:email', _fragment=1, language='it')

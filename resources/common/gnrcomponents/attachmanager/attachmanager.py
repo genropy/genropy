@@ -25,11 +25,13 @@ from gnr.core.gnrdict import dictExtract
 from gnr.web.gnrbaseclasses import BaseComponent
 from gnr.web.gnrwebstruct import struct_method
 from gnr.core.gnrdecorator import public_method,extract_kwargs
+from gnr.lib.gnrheif import HEIF_EXTENSIONS
 
 
 DEFAULT_DROPAREA_LABEL = '<div>[!!Drop document here]</div><div>[!!or double click to upload]</div>'
 
-IMAGES_EXT = ('.png','.jpg','.jpeg','.gif','.webp')
+# HEIF files are served as a JPEG preview (heif_preview), so they open as images
+IMAGES_EXT = ('.png','.jpg','.jpeg','.gif','.webp') + tuple(f'.{ext}' for ext in HEIF_EXTENSIONS)
 VIDEOS_EXT = ('.mp4','.webm','.mov','.m4v')
 UNPLAYABLE_VIDEOS_EXT = ('.avi','.mpg','.mpeg','.wmv','.mkv','.flv')
 NO_PREVIEW_EXT = ('.doc','.docx','.xls','.xlsx','.ppt','.pptx','.odt','.ods','.odp','.rtf',
@@ -203,11 +205,11 @@ class Form(BaseComponent):
                             sc=sc.js_widget)
 
     def _atc_zoomStage(self,pane):
-        stage = pane.borderContainer().contentPane(region='center',overflow='hidden',
-                                                   _class='atc_form_stage')
+        bc = pane.borderContainer()
+        stage = bc.contentPane(region='center',overflow='hidden',_class='atc_form_stage')
         viewer = stage.borderContainer(position='absolute',top=0,left=0,right=0,bottom=0,
                                        datapath='.record')
-        zoombar = stage.div(_class='atc_form_zoombar',hidden='^#FORM.viewerMode?=#v!="image"')
+        zoombar = bc.div(_class='atc_form_zoombar',hidden='^#FORM.viewerMode?=#v!="image"')
         zoombar.div('−',_class='atc_form_zoomstep',connect_onclick='AttachManager.zoomStep(this,-1);')
         zoombar.div('^#FORM.chips.zoomLabel',_class='atc_form_zoomlabel',
                     connect_onclick='AttachManager.zoomStep(this,0);')

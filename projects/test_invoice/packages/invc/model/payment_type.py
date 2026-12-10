@@ -9,4 +9,4 @@ class Table(object):
                         lookup=True)
         self.sysFields(tbl,id=False)
         tbl.column('code' ,size=':10',name_long='!!Code')
-        tbl.column('description',name_long='Description')
+        tbl.column('description',name_long='Description', localized=True)

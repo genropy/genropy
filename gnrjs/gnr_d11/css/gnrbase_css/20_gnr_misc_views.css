@@ -180,6 +180,11 @@
     min-height: 14px;
     position: relative;
 }
+/* a small glyph in a full-size button: the click area stays the iconbox's */
+.grouplet_chunk_box > .iconbox.pencil,
+.th_linkerBoxFooter .iconbox.pencil{
+    background-size: 12px 12px;
+}
 
 
 .clientlogo{

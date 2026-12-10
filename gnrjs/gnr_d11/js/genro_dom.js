@@ -93,77 +93,69 @@ dojo.declare("gnr.GnrDomHandler", null, {
         document.getElementsByTagName("head")[0].appendChild(style);
         style.disabled = false; //to control why appending child style change disable attr
     },
-    loadCss: function(url, cssTitle, cb,avoidCache) {
-        if(avoidCache){
-            url = genro.addParamsToUrl(url,{nocache:timeStamp()});
-        }
-        var e = document.createElement("link");
-        e.href = url;
-        e.type = "text/css";
-        e.rel = "stylesheet";
-        e.media = "screen";
-        document.getElementsByTagName("head")[0].appendChild(e);
-        if (cb){ 
-            e.onload = cb;
-        }
+    loadCss: function(url, cssTitle, cb, avoidCache) {
+        this._settleLoad(this._loadElement(url, 'css', avoidCache, 'screen'), cb);
     },
     loadJs: function(url, cb, avoidCache) {
-        if(avoidCache){
-            url = genro.addParamsToUrl(url,{nocache:timeStamp()});
-        }
-        // Per-URL deduplication: a script that has already been requested is
-        // never refetched; concurrent calls for the same URL share the same
-        // <script> tag and have their callbacks queued. Bypassed by avoidCache,
-        // which produces a unique URL per call by design.
-        this._loadedJs = this._loadedJs || {};
-        var entry = this._loadedJs[url];
-        if(entry === 'loaded'){
-            if(cb){ cb(); }
-            return;
-        }
-        if(entry){
-            if(cb){ entry.push(cb); }
-            return;
-        }
-        var queue = cb ? [cb] : [];
-        this._loadedJs[url] = queue;
-        var that = this;
-        var e = document.createElement("script");
-        e.src = url;
-        e.type = "text/javascript";
-        e.onload = function(){
-            that._loadedJs[url] = 'loaded';
-            for(var i = 0; i < queue.length; i++){ queue[i](); }
-        };
-        document.getElementsByTagName("head")[0].appendChild(e);
+        this._settleLoad(this._loadElement(url, 'js', avoidCache), cb);
+    },
+    _settleLoad: function(loading, cb) {
+        // each caller on its own: a callback that throws must not starve the others
+        loading.then(cb ? function(){ genro.safetry(cb); } : null,
+                     function(error){ console.error(error.message); });
     },
 
-
-    loadResource: async function(url,noCache) {
-        let element;
-        const isJs = url.endsWith('.js');
-        const isCss = url.endsWith('.css');
-        if (!isJs && !isCss) {
-            throw new Error(`Unsupported file type: ${url}`);
+    loadResource: function(url, noCache) {
+        var path = url.split('?')[0];
+        var type = path.endsWith('.js') ? 'js' : path.endsWith('.css') ? 'css' : null;
+        if(!type){
+            return Promise.reject(new Error(`Unsupported file type: ${url}`));
         }
-        if (noCache) {
-            const cacheBuster = `cachebuster=${new Date().getTime()}`;
-            url += (url.includes('?') ? '&' : '?') + cacheBuster;
+        return this._loadElement(url, type, noCache);
+    },
+    _loadElement: function(url, type, noCache, media) {
+        // One <script>/<link> per URL: every caller shares the promise of the first one.
+        // noCache makes the URL unique by design, so it never joins the map; a failed
+        // load leaves it, so the next caller retries.
+        if(noCache){
+            url = genro.addParamsToUrl(url, {nocache: timeStamp()});
         }
-        if (isJs) {
+        this._resourcePromises = this._resourcePromises || {};
+        var promises = this._resourcePromises;
+        if(promises[url]){
+            return promises[url];
+        }
+        var element;
+        if(type === 'js'){
             element = document.createElement('script');
             element.type = 'text/javascript';
             element.src = url;
-        } else if (isCss) {
+        }else{
             element = document.createElement('link');
+            element.type = 'text/css';
             element.rel = 'stylesheet';
+            if(media){
+                element.media = media;
+            }
             element.href = url;
         }
-        return new Promise((resolve, reject) => {
-            element.onload = () => resolve(`Resource loaded: ${url}`);
-            element.onerror = () => reject(new Error(`Failed to load resource: ${url}`));
-            document.head.appendChild(element);
+        var loading = new Promise(function(resolve, reject){
+            element.onload = function(){ resolve(url); };
+            element.onerror = function(){
+                if(promises[url] === loading){
+                    delete promises[url];
+                }
+                if(element.parentNode){
+                    element.parentNode.removeChild(element);
+                }
+                reject(new Error(`Failed to load resource: ${url}`));
+            };
         });
+        if(!noCache){
+            promises[url] = loading;
+        }
+        document.getElementsByTagName('head')[0].appendChild(element);
+        return loading;
     },
 
     addPlugin: async function(plugin,cb){
@@ -1520,7 +1512,7 @@ dojo.declare("gnr.GnrDomHandler", null, {
             cols = kw.struct.getItem('#0.#0').getNodes().map(n=>n.attr);
         }else{
             columns.forEach(function(c,idx){
-                cols.push({field:c,name:headers[idx]});
+                cols.push(objectUpdate({field:c,name:headers[idx]},(kw.colinfo || [])[idx]));
             });
         }
         var tblclass = kw.tblclass;
@@ -1571,8 +1563,8 @@ dojo.declare("gnr.GnrDomHandler", null, {
                         totalizers[cell.field] = (totalizers[cell.field] || 0)+(v || 0);
                     }
                 }
-                value = isNullOrBlank(v)?'&nbsp':v;
-                r += `<td style="${style}">${_F(value,cell.format,cell.dtype)}</td>`;
+                value = isNullOrBlank(v)?'&nbsp;':_F(v,cell.format,cell.dtype);
+                r += `<td style="${style}">${value}</td>`;
             });
             tbl.push('<tr id="' + nodes[i].label + '"  '+_customClasses+ rowvalidation + '>' + r + '</tr>');
         }
@@ -1587,8 +1579,8 @@ dojo.declare("gnr.GnrDomHandler", null, {
                 if(cell.dtype && isNumericType(cell.dtype)){
                     style += 'text-align:right;';
                 }
-                value = isNullOrBlank(v)?'&nbsp':v;
-                r += `<td style="${style}">${_F(value,cell.format,cell.dtype)}</td>`;
+                value = isNullOrBlank(v)?'&nbsp;':_F(v,cell.format,cell.dtype);
+                r += `<td style="${style}">${value}</td>`;
             });
             tbl.push('<tr class="totalize_row">' + r + '</tr>');
         }

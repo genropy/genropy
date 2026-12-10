@@ -548,16 +548,10 @@ dojo.declare("gnr.GnrWdgHandler", null, {
             sourceNode.setValidations();
             this.setIsValidMethod(newobj);
             dojo.connect(newobj, 'onFocus', function(e) {
-                var errormessage = sourceNode.getValidationError();
-                var warnings = sourceNode.getValidationWarnings();
-                if (errormessage) {
+                var message = sourceNode.getFocusValidationMessage();
+                if (message) {
                     setTimeout(function() {
-                        sourceNode.widget.displayMessage(errormessage);
-                    }, 1);
-                } else if (warnings && warnings.length>0) {
-                    warnings = warnings.join('<br />');
-                    setTimeout(function() {
-                        sourceNode.widget.displayMessage(warnings);
+                        sourceNode.widget.displayMessage(message);
                     }, 1);
                 }
             });
@@ -840,7 +834,9 @@ dojo.declare("gnr.RowEditor", null, {
        //}else{
        //
        //}
-        if(rowIndex>=0){
+        // endEdit redraws the row being edited: redrawing it here detaches the cell input,
+        // and Safari fires no blur for a detached node, so endEdit would never run
+        if(rowIndex>=0 && !(this.grid.gnrediting && this.grid.currentEditedRow==rowIndex)){
             this.grid.updateRow(rowIndex);
         }
     }

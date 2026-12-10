@@ -49,6 +49,10 @@ const templateStructure = [{rows: [[
      get: index => '<div class="sample">Visit ' + (index + 1) + '<br>Template content wraps as the available width changes.</div>'},
     {name: ' ', field: '_right_in_icon', width: '23px', get: () => '›'}
 ]]}];
+const customGetterStructure = [{rows: [[
+    {name: ' ', field: 'card', _customGetter: 'return row.title;', width: '100%',
+     get: index => '<div class="sample">Card ' + (index + 1) + '<br>A computed template fills the available width too.</div>'}
+]]}];
 const normalStructure = [{rows: [[
     {name: 'Code', field: 'code', width: '100px', get: index => 'V' + index},
     {name: 'Description', field: 'description', width: '500px', get: index => 'Ordinary row ' + index}
@@ -60,7 +64,7 @@ function minimumStructure(style) {
         name: 'Visit', width: '100%', rowTemplate: '<div>$title</div>'
     }, style));
     bag.setBackRef();
-    const cell = prototype.structFromBag_cell({attr: {}, currentFromDatasource: value => value},
+    const cell = prototype.structFromBag_cell({attr: {}, currentFromDatasource: value => value, isPointerPath: () => false},
         bag.getNode('row.visit'), new gnr.GnrBag());
     delete cell.formatter;
     cell.get = index => 'Visit ' + (index + 1);
@@ -145,13 +149,16 @@ document.getElementById('run').onclick = async function() {
                   'Explicit minimum width was not preserved');
             evidence.push({state: 'explicit minimum ' + JSON.stringify(style), ...minimum});
         }
+        template.setStructure(customGetterStructure); template.render(); rows(2); width(420); await wait();
+        check(dojo.hasClass(template.views.views[0].domNode, 'gnrTemplateGridView'), 'Custom getter view kept the gutter');
+        evidence.push({state: 'custom getter', ...checkTemplate(false)});
         template.setStructure(templateStructure); template.render(); rows(2); width(420); await wait();
         checkTemplate(false);
         check(JSON.stringify(measure(normal)) === JSON.stringify(initialNormal), 'Control dimensions changed');
         const failedResources = performance.getEntriesByType('resource').filter(entry => entry.responseStatus >= 400);
         check(!failedResources.length, 'Failed resource requests: ' + failedResources.map(entry => entry.name));
         document.getElementById('measurements').textContent = JSON.stringify(evidence, null, 2);
-        result.textContent = 'PASS: widths, overflow transitions, resize, virtual pages, selection, structure replacement, explicit minimum widths and multicolumn control.';
+        result.textContent = 'PASS: widths, overflow transitions, resize, virtual pages, selection, structure replacement, explicit minimum widths, custom getter cells and multicolumn control.';
     } catch (error) {result.textContent = 'FAIL: ' + error.stack; console.error(error);}
     this.disabled = false;
 };

@@ -150,6 +150,8 @@ class LocalizedWrapper(object):
             if hasattr(value, '_htraverse'):
                 templatename =  k.replace('.','_')
                 templateNode = self.templates.getNode(templatename) if self.templates else None
+                # an empty summary template (e.g. the default 'base') leaves the generic formatting
+                df_template = self.data[self.df_templates[as_name]] if as_name in self.df_templates else None
                 if templateNode:
                     template = templateNode.value
                     joiner = templateNode.getAttr('joiner','')
@@ -158,14 +160,12 @@ class LocalizedWrapper(object):
                         result.append(templateReplace(template,v, locale=self.locale,
                                                       formats=self.formats,masks=self.masks,editcols=self.editcols,dtypes=self.dtypes, noneIsBlank=self.noneIsBlank))
                     return joiner.join(result)
-                elif as_name in self.df_templates:
-                    templatepath = self.df_templates[as_name]
-                    template = self.data[templatepath]
-                    result = templateReplace(template,value,locale=self.locale,
+                elif df_template:
+                    result = templateReplace(df_template,value,locale=self.locale,
                                              formats=self.formats,masks=self.masks,
                                              editcols=self.editcols,dtypes=self.dtypes,
                                              noneIsBlank=self.noneIsBlank)
-                    empty=templateReplace(template,value,locale=self.locale,
+                    empty=templateReplace(df_template,value,locale=self.locale,
                                           formats=self.formats,editcols=self.editcols,
                                           masks=self.masks, dtypes=self.dtypes,
                                           noneIsBlank=self.noneIsBlank,emptyMode=True)

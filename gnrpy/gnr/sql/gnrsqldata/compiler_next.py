@@ -1016,9 +1016,11 @@ class SqlQueryCompilerNext(object):
                 col = '%s AS %s' % (col, as_)
             else:
                 colbody, as_ = col.split(' AS ', 1)
-                # leave the col as is, but save the AS name to recover the db column original name from selection result
-                as_ = self.db.adapter.asTranslator(as_.strip())
+                # leave the col as is, but save the AS name to recover the db column original name from selection result:
+                # the key must match the cursor description, so it is recorded before the adapter quotes it
+                as_ = as_.strip().strip('"')
                 self.cpl.aliasDict[as_] = colbody.strip()
+                as_ = self.db.adapter.asTranslator(as_)
             col_dict[as_] = col
         # build the clean and complete sql string for the columns, but still all fields are expressed as $fieldname
         as_col_values = col_dict.values()

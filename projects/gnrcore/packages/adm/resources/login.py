@@ -172,8 +172,9 @@ class LoginComponent(BaseComponent):
                 pane.dataController("LoginComponent.deviceLogin(fb,dlg,challenge_rpc,login_rpc);",_onBuilt=True,
                                     fb=fb,dlg=dlg.js_widget,
                                     challenge_rpc=self.login_deviceChallenge,login_rpc=self.login_deviceLogin)
-                dlg.dataController("LoginComponent.hideLoginDialog(dlg,false);",dlg=dlg.js_widget,
-                                   subscribe_failed_login_msg=True)
+            # the ticket and the device signature hide the dialog: a failed login shows it again
+            dlg.dataController("LoginComponent.hideLoginDialog(dlg,false);",dlg=dlg.js_widget,
+                               subscribe_failed_login_msg=True)
             rpcmethod = self.login_doLogin    
         else:
             fb.dataController("""FIRE do_login;""",_fired='^do_login_check')
@@ -867,6 +868,7 @@ class LoginComponent(BaseComponent):
         mailservice = self.getService('mail')
         if tpl_userconfirm_id:
             mailservice.sendUserTemplateMail(record_id=recordBag,template_id=tpl_userconfirm_id,
+                                             language=recordBag['language'],
                                              html=True,**self._immediate_message_parameters())
         else:
             body = self.loginPreference('confirm_user_tpl') or 'Dear $greetings to confirm click $link'
@@ -904,6 +906,7 @@ class LoginComponent(BaseComponent):
             try:
                 if tpl_new_password_id:
                     mailservice.sendUserTemplateMail(record_id=recordBag,template_id=tpl_new_password_id,
+                                                     language=recordBag['language'],
                                                      html=True,**self._immediate_message_parameters())
                 else:
                     mailservice.sendmail_template(recordBag,to_address=to_address,

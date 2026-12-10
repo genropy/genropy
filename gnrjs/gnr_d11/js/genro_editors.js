@@ -26,45 +26,42 @@ dojo.declare("gnr.widgets.MDEditor", gnr.widgets.baseExternalWidget, {
         const colorCss  = "https://uicdn.toast.com/editor-plugin-color-syntax/3.0.3/toastui-editor-plugin-color-syntax.min.css";
         const colorJs   = "https://uicdn.toast.com/editor-plugin-color-syntax/3.0.3/toastui-editor-plugin-color-syntax.min.js";
         
-        const loadResource = (url, type) => new Promise((resolve) => {
-            if (type === 'js') { genro.dom.loadJs(url, resolve); }
-            else if (type === 'css') { genro.dom.loadCss(url, 'tuieditor', resolve); }
-        });
-        
         const wantColor = !(savedAttrs && savedAttrs.colorSyntax === false);
         const init = () => { this.ready = true; this.initialize(widget, savedAttrs, sourceNode); };
 
         // Ensure strict load order: Editor -> Picker -> Plugin
         if (!(window.toastui && window.toastui.Editor)) {
             Promise.resolve()
-                .then(() => loadResource(scriptUrl, 'js'))
-                .then(() => loadResource(cssUrl, 'css'))
-                .then(() => wantColor? loadResource(pickerCss, 'css') : null)
-                .then(() => wantColor? loadResource(pickerJs,  'js') : null)
-                .then(() => wantColor? loadResource(colorCss,  'css') : null)
-                .then(() => wantColor? loadResource(colorJs,   'js') : null)
+                .then(() => genro.dom.loadResource(scriptUrl))
+                .then(() => genro.dom.loadResource(cssUrl))
+                .then(() => wantColor? genro.dom.loadResource(pickerCss) : null)
+                .then(() => wantColor? genro.dom.loadResource(pickerJs) : null)
+                .then(() => wantColor? genro.dom.loadResource(colorCss) : null)
+                .then(() => wantColor? genro.dom.loadResource(colorJs) : null)
                 .then(() => {
                     // Sanity check: plugin expects window.tui.colorPicker
                     if (wantColor && !(window.tui && window.tui.colorPicker)) {
                         console.warn('[MDEditor] tui.colorPicker missing. Color Syntax plugin may fail.');
                     }
                     init();
-                });
+                })
+                .catch((error) => console.error(error.message));
         } else {
             // Editor already present. Load dependency then plugin in order
             const needPicker = wantColor && !(window.tui && window.tui.colorPicker);
             const needPlugin = wantColor && !(window.toastui && window.toastui.Editor && window.toastui.Editor.plugin && window.toastui.Editor.plugin.colorSyntax);
             Promise.resolve()
-                .then(() => needPicker ? loadResource(pickerCss, 'css') : null)
-                .then(() => needPicker ? loadResource(pickerJs,  'js')  : null)
-                .then(() => needPlugin ? loadResource(colorCss,  'css') : null)
-                .then(() => needPlugin ? loadResource(colorJs,   'js')  : null)
+                .then(() => needPicker ? genro.dom.loadResource(pickerCss) : null)
+                .then(() => needPicker ? genro.dom.loadResource(pickerJs)  : null)
+                .then(() => needPlugin ? genro.dom.loadResource(colorCss) : null)
+                .then(() => needPlugin ? genro.dom.loadResource(colorJs)  : null)
                 .then(() => {
                     if (!(window.tui && window.tui.colorPicker)) {
                         console.warn('[MDEditor] tui.colorPicker missing after load.');
                     }
                     init();
-                });
+                })
+                .catch((error) => console.error(error.message));
         }
     },
 
@@ -548,30 +545,11 @@ dojo.declare("gnr.widgets.codemirror", gnr.widgets.baseExternalWidget, {
             cb();
             return;
         }
-        // Dedupe concurrent loads: several editors created in the same tick all see
-        // !window.CodeMirror6 and would each append a <script> via loadJs (which does
-        // not dedupe). The bundle would then run twice, instantiating a second
-        // @codemirror/state and breaking instanceof checks across editors ("multiple
-        // instances of @codemirror/state are loaded"). Queue callbacks behind a single
-        // in-flight load instead. The handler is a singleton (gnr.wdg caches it), so
-        // this state is shared across every codemirror editor on the page.
-        this._cm6PendingCbs = this._cm6PendingCbs || [];
-        this._cm6PendingCbs.push(cb);
-        if(this._cm6Loading){
-            return;
-        }
-        this._cm6Loading = true;
-        var that = this;
         // mtime-based cache-buster: server publishes the file mtime via gnr.vendoredMtime
         // so the browser refetches the bundle whenever it gets rebuilt.
         var mtime = genro.getData('gnr.vendoredMtime.codemirror6') || 0;
         var url = '/_rsrc/js_libs/codemirror6/codemirror6.bundle.js' + (mtime ? '?mtime=' + mtime : '');
-        genro.dom.loadJs(url, function(){
-            that._cm6Loading = false;
-            var cbs = that._cm6PendingCbs;
-            that._cm6PendingCbs = [];
-            for(var i = 0; i < cbs.length; i++){ cbs[i](); }
-        });
+        genro.dom.loadJs(url, cb);
     },
     buildExtensions: function(cmAttrs, sourceNode){
         var CM = window.CodeMirror6;
@@ -1725,12 +1703,18 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
             // merged after config_*, so an uploader passed by the caller survives and wins
             options.uploader = objectUpdate({insertImageAsBase64URI: true}, options.uploader);
         }
+        // read again by initialize, which may run after they changed while Jodit was loading
+        objectExtract(attributes, 'mode,contentStyles,bodyStyle');
         return {joditAttrs: {options: options,
-                             mode: objectPop(attributes, 'mode') || 'wysiwyg',
-                             sourceEditor: objectPop(attributes, 'sourceEditor') || 'codemirror',
-                             contentStyles: objectPop(attributes, 'contentStyles'),
-                             bodyStyle: objectPop(attributes, 'bodyStyle')}};
+                             sourceEditor: objectPop(attributes, 'sourceEditor') || 'codemirror'}};
     },
+    // Until Jodit is loaded the node has no externalWidget, and doUpdateAttrBuiltObj
+    // would rebuild it for any of these bound attributes: the rebuilt node is a second
+    // editor, while the first one is initialized detached. They are applied by initialize.
+    setMode: function(domnode, value, kw) {},
+    setReadOnly: function(domnode, value, kw) {},
+    setContentStyles: function(domnode, value, kw) {},
+    setBodyStyle: function(domnode, value, kw) {},
     created: function(widget, savedAttrs, sourceNode) {
         var that = this;
         var joditAttrs = objectPop(savedAttrs, 'joditAttrs');
@@ -1811,12 +1795,18 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
         return this.modeNames[code - 1];
     },
     initialize: function(widget, joditAttrs, sourceNode) {
+        if(sourceNode.domNode !== widget){
+            // rebuilt or destroyed while Jodit was loading: the live node has its own call
+            return;
+        }
         var that = this;
         widget.classList.add('gnr-jodit-host');
         var textarea = document.createElement('textarea');
         textarea.value = sourceNode.getAttributeFromDatasource('value') || '';
         widget.appendChild(textarea);
-        var options = objectUpdate({defaultMode: this.modeCode(joditAttrs.mode)}, joditAttrs.options);
+        var mode = sourceNode.getAttributeFromDatasource('mode') || 'wysiwyg';
+        var options = objectUpdate({defaultMode: this.modeCode(mode)}, joditAttrs.options);
+        options.readonly = !!sourceNode.getAttributeFromDatasource('readOnly');
         if(joditAttrs.sourceEditor == 'codemirror'){
             options.sourceEditor = function(jodit){ return that.makeCodemirrorSource(jodit); };
         }else{
@@ -1841,8 +1831,8 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
             editor._gnrParentResize = dojo.connect(parentWidget, 'resize', function(){ editor.e.fire('resize'); });
         }
         editor.waitForReady().then(function(){
-            editor.gnr_contentStyles(joditAttrs.contentStyles);
-            editor.gnr_bodyStyle(joditAttrs.bodyStyle);
+            editor.gnr_contentStyles(sourceNode.getAttributeFromDatasource('contentStyles'));
+            editor.gnr_bodyStyle(sourceNode.getAttributeFromDatasource('bodyStyle'));
             that.setupFieldDrop(editor);
             that.releaseChangeLimit(editor);
             that.setupCharCounter(editor);

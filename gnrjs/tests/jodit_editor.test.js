@@ -105,8 +105,8 @@ function create(handler, attributes) {
 
 test('creating keeps stored markup as written and leaves layout attributes to the host', () => {
     const handler = loadHandler();
-    const attributes = {value: '^.html', height: '300px', border: '1px solid silver'};
-    const {options, mode, sourceEditor} = handler.creating(attributes, makeSourceNode('')).joditAttrs;
+    const attributes = {value: '^.html', height: '300px', border: '1px solid silver', mode: 'source'};
+    const {options, sourceEditor} = handler.creating(attributes, makeSourceNode('')).joditAttrs;
     assert.deepEqual({...attributes}, {height: '300px', border: '1px solid silver'});
     assert.deepEqual([...options.buttons], [...handler.toolbars.standard]);
     assert.deepEqual({...options.cleanHTML}, {
@@ -118,7 +118,6 @@ test('creating keeps stored markup as written and leaves layout attributes to th
     assert.equal(options.enter, 'P');
     assert.equal(options.height, '100%');
     assert.equal(options.language, 'it');
-    assert.equal(mode, 'wysiwyg');
     assert.equal(sourceEditor, 'codemirror');
 });
 
@@ -260,7 +259,6 @@ function makeIframeDocument() {
 
 test('bodyStyle is appended after contentStyles as a body rule', () => {
     const handler = loadHandler();
-    assert.equal(create(handler, {bodyStyle: 'width:170mm'}).bodyStyle, 'width:170mm');
     const editor = makeEditor(handler, makeSourceNode(''));
     editor.o.iframe = true;
     editor.ed = makeIframeDocument();
@@ -336,7 +334,9 @@ function initializeWith(sourceEditor, attr) {
     });
     const joditAttrs = create(handler, Object.assign({sourceEditor}, attr));
     const widget = {classList: {add() {}}, appendChild() {}};
-    handler.initialize(widget, joditAttrs, makeSourceNode(''));
+    const sourceNode = makeSourceNode('');
+    sourceNode.domNode = widget;
+    handler.initialize(widget, joditAttrs, sourceNode);
     return made;
 }
 
@@ -363,6 +363,7 @@ function initializeEditor(value, parentWidget, attr) {
     });
     const sourceNode = makeSourceNode(value, attr);
     const widget = {classList: {add() {}}, appendChild() {}};
+    sourceNode.domNode = widget;
     handler.initialize(widget, create(handler, {}), sourceNode);
     return {editor, sourceNode};
 }

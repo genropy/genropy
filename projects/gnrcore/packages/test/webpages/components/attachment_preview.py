@@ -14,6 +14,7 @@ class GnrCustomWebPage(object):
                         gnrcomponents/attachmanager/attachmanager:AttachManager"""
 
     sample_extensions = ('png:png (image)', 'jpg:jpg (image)', 'webp:webp (image)',
+                         'heic:heic (image)', 'heif:heif (image)',
                          'mp4:mp4 (video)', 'webm:webm (video)', 'mov:mov (video)',
                          'm4v:m4v (video)', 'avi:avi (unsupported)', 'mpg:mpg (unsupported)',
                          'mpeg:mpeg (unsupported)', 'wmv:wmv (unsupported)',
