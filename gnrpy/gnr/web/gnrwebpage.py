@@ -1125,11 +1125,11 @@ class GnrWebPage(GnrBaseWebPage):
             tpl = '%s.%s' % (self.pagename, 'tpl')
         self.htmlHeaders()
 
-        # With the ``no_mako`` experimental flag on, look for a ``<name>.py``
+        # Unless ``no_mako`` is switched off, look for a ``<name>.py``
         # struct template in the same resource dirs the Mako lookup uses.
         # If one is found, render it; otherwise fall through to Mako so a
         # missing struct template never breaks the page.
-        if self.application.experimentalFlag('page', 'no_mako'):
+        if self.application.experimentalFlag('page', 'no_mako', default=True):
             tpl_name = tpl[:-4] if tpl.endswith('.tpl') else tpl
             template_cls = lookup_template_class(self.tpldirectories, tpl_name)
             if template_cls is not None:
