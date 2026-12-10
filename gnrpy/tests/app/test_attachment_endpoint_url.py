@@ -1,9 +1,11 @@
 """Attachment urls go through sys/ep_table unless the table, the env or the main package turns it off (#2035)."""
 
+import os
 import pytest
 
 from core.common import BaseGnrTest
 from gnr.app.gnrapp import GnrApp
+from gnr.core.gnrlang import gnrImport
 from gnr.web.gnrdummysite import GnrDummySite
 
 
@@ -63,3 +65,111 @@ class TestAttachmentEndpointUrl(BaseGnrTest):
                             lambda path, pkg=None, **kwargs: True if path == 'jsPdfViewer'
                             else get_preference(path, pkg=pkg, **kwargs))
         assert '/sys/ep_table/' in self.url()
+
+
+class PrintingPage:
+    """The site's own page, as a user with the plain user tag asking for a print"""
+    user = 'printer'
+    userTags = 'user'
+
+    def __init__(self, page):
+        self._page = page
+
+    def __getattr__(self, name):
+        return getattr(self._page, name)
+
+
+class TestAttachmentEndpointPrint(BaseGnrTest):
+    """A print reads an attachment by its sys/ep_table url from storage, as the
+    user printing it may read it; the gallery shows it as an image."""
+
+    @classmethod
+    def setup_class(cls):
+        super().setup_class()
+        bootstrap = GnrApp(cls.test_instance_name)
+        bootstrap.db.model.check(applyChanges=True)
+        bootstrap.db.commit()
+        bootstrap.db.closeConnection()
+        cls.site = GnrDummySite(cls.test_instance_name)
+        cls.site.config.setAttr('wsgi', external_host='http://localhost')
+        cls.db = cls.site.gnrapp.db
+        cls.table = cls.db.table('adm.htmltemplate_atc')
+        with cls.site.storageNode('site:atc_endpoint_print/logo.png').open('wb') as f:
+            f.write(b'png bytes')
+        template = cls.db.table('adm.htmltemplate').newrecord(name='atc endpoint print')
+        cls.db.table('adm.htmltemplate').insert(template)
+        attachment = cls.table.newrecord(maintable_id=template['id'], description='logo',
+                                         filepath='site:atc_endpoint_print/logo.png')
+        cls.table.insert(attachment)
+        cls.db.commit()
+        cls.template_id = template['id']
+        cls.attachment = attachment
+
+    @classmethod
+    def teardown_class(cls):
+        cls.table.deleteSelection(where='$maintable_id=:t', t=cls.template_id)
+        cls.db.table('adm.htmltemplate').deleteSelection(where='$id=:t', t=cls.template_id)
+        cls.db.commit()
+        cls.site.storageNode('site:atc_endpoint_print').delete()
+        cls.db.closeConnection()
+        super().teardown_class()
+
+    @pytest.fixture
+    def current_page(self):
+        previous = self.site.currentPage
+
+        def use(page):
+            self.site.currentPage = page
+        yield use
+        self.site.currentPage = previous
+
+    @pytest.fixture
+    def printing_user(self, current_page):
+        current_page(PrintingPage(self.site.dummyPage))
+
+    def url(self, pkey=None, tbl='adm/htmltemplate_atc'):
+        return f'http://localhost/sys/ep_table/{tbl}/{pkey or self.attachment["id"]}/get/filepath?source_ext=png'
+
+    def test_the_print_reads_the_endpoint_url_from_storage(self, printing_user):
+        node = self.site.storageNodeFromUrl(self.url())
+        assert node.fullpath == 'site:atc_endpoint_print/logo.png'
+        with node.open('rb') as f:
+            assert f.read() == b'png bytes'
+
+    def test_a_dbstore_segment_is_skipped(self, printing_user):
+        url = self.url().replace('/sys/', '/a_store/sys/')
+        assert self.site.storageNodeFromUrl(url).fullpath == 'site:atc_endpoint_print/logo.png'
+
+    def test_no_user_no_file(self, current_page):
+        current_page(None)
+        assert self.site.storageNodeFromUrl(self.url()) is None
+
+    def test_read_tags_the_user_lacks(self, printing_user, monkeypatch):
+        monkeypatch.setitem(self.table.column('filepath').attributes, 'readTags', 'superadmin')
+        assert self.site.storageNodeFromUrl(self.url()) is None
+
+    def test_read_tags_false_needs_no_user(self, current_page, monkeypatch):
+        current_page(None)
+        monkeypatch.setitem(self.table.column('filepath').attributes, 'readTags', False)
+        assert self.site.storageNodeFromUrl(self.url()).fullpath == 'site:atc_endpoint_print/logo.png'
+
+    @pytest.mark.parametrize('url', [
+        'http://localhost/sys/ep_table/adm/htmltemplate_atc/missing_pkey/get/filepath',
+        'http://localhost/sys/ep_table/adm/no_such_table/x/get/filepath',
+        'http://localhost/sys/ep_table/no_such_pkg/no_such_table/x/get/filepath',
+        'http://localhost/sys/ep_table/adm/user/x/get/filepath',
+        'http://localhost/sys/ep_table/adm/htmltemplate_atc/x/get/other_column',
+        'http://other.host/sys/ep_table/adm/htmltemplate_atc/x/get/filepath',
+    ])
+    def test_not_an_attachment_file(self, printing_user, url):
+        assert self.site.storageNodeFromUrl(url) is None
+
+    def test_the_gallery_shows_an_endpoint_url_as_an_image(self):
+        module = gnrImport(os.path.join(self.test_genro_root, 'resources', 'common', 'gnrcomponents',
+                                        'attachmanager', 'attachmanager.py'))
+        selection = self.table.query(columns='$fileurl,$description,$filepath',
+                                     where='$id=:a', a=self.attachment['id']).selection()
+        module.AttachGalleryView.th_applymethod(None, selection)
+        cell = selection.data[0]['gallerycell']
+        assert '/sys/ep_table/adm/htmltemplate_atc/' in cell
+        assert 'data:image/svg+xml' not in cell
