@@ -162,7 +162,9 @@ Tags
 ``<experimental>``
 ^^^^^^^^^^^^^^^^^^
 
-    The ``<experimental>`` tag groups the switches of features that are still opt-in.
+    The ``<experimental>`` tag groups the switches of features that are still under
+    evaluation: a switch is either off until the instance turns it on, or on by
+    default and turned off with an explicit ``"False"``; each entry below says which.
     Every switch is an attribute of a child tag named after the area it affects; the
     value is read once at startup, so a change requires a restart::
 
@@ -174,8 +176,10 @@ Tags
 
     A switch of an experimental feature lives under ``<experimental>`` and nowhere
     else: no other tag of the configuration carries one. The code reads it only
-    through ``GnrApp.experimentalFlag(group, name)`` for a boolean switch and
-    ``GnrApp.experimentalValue(group, name)`` for one carrying a value.
+    through ``GnrApp.experimentalFlag(group, name, default=False)`` for a boolean
+    switch and ``GnrApp.experimentalValue(group, name, default=None)`` for one
+    carrying a value; ``default`` is returned when the attribute is missing, so an
+    explicit value always wins.
 
     ``<page>`` switches:
 
