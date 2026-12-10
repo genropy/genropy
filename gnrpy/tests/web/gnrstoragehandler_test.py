@@ -1399,6 +1399,83 @@ class TestStorageHandler(BaseGnrDaemonTest):
         assert 'X-Amz-Credential=AKIDEXAMPLE' in url
 
     # ========================================================================
+    # Private Storages Reached Through Another Storage
+    # ========================================================================
+
+    def _dispatchStatus(self, path_list):
+        answers = []
+        self.site.storageDispatcher(path_list, {'REQUEST_METHOD': 'GET'},
+                                    lambda status, headers, *args: answers.append(status))
+        return answers[0]
+
+    @pytest.fixture
+    def private_relative_storage(self):
+        """A public local storage with a private relative storage on one of its folders"""
+        parent_dir = os.path.join(self.test_dir, 'private_parent')
+        os.makedirs(os.path.join(parent_dir, 'docs'), exist_ok=True)
+        os.makedirs(os.path.join(parent_dir, 'docs_public'), exist_ok=True)
+        for relpath in ('docs/secret.md', 'docs_public/open.md', 'open.md'):
+            with open(os.path.join(parent_dir, relpath), 'w') as f:
+                f.write(relpath)
+        parent_name = self._addStorage('priv_parent_storage', implementation='local',
+                                       base_path=parent_dir)
+        child_name = self._addStorage('priv_child_storage', implementation='relative',
+                                      parent_service=parent_name, relative_path='docs',
+                                      private=True)
+        return parent_name, child_name
+
+    def test_private_node_reached_through_its_parent_storage(self, private_relative_storage):
+        parent_name, child_name = private_relative_storage
+        handler = self.storage_handler
+        assert handler.isPrivateNode(self.site.storageNode('%s:secret.md' % child_name))
+        assert handler.isPrivateNode(self.site.storageNode('%s:docs/secret.md' % parent_name))
+        assert handler.isPrivateNode(self.site.storageNode('%s:docs' % parent_name))
+        assert not handler.isPrivateNode(self.site.storageNode('%s:open.md' % parent_name))
+        assert not handler.isPrivateNode(self.site.storageNode('%s:docs_public/open.md' % parent_name))
+
+    def test_dispatcher_refuses_a_private_file_by_any_storage_name(self, private_relative_storage):
+        parent_name, child_name = private_relative_storage
+        assert self._dispatchStatus(['_storage', parent_name, 'docs', 'secret.md']).startswith('404')
+        assert self._dispatchStatus(['_storage', child_name, 'secret.md']).startswith('404')
+        assert self._dispatchStatus(['_storage', parent_name, 'open.md']).startswith('200')
+        assert self._dispatchStatus(['_storage', parent_name, 'docs_public', 'open.md']).startswith('200')
+
+    def test_private_local_storage_nested_in_another_local_storage(self):
+        outer_dir = os.path.join(self.test_dir, 'outer_storage')
+        os.makedirs(os.path.join(outer_dir, 'inner'), exist_ok=True)
+        outer_name = self._addStorage('outer_public_storage', implementation='local',
+                                      base_path=outer_dir)
+        self._addStorage('inner_private_storage', implementation='local',
+                         base_path=os.path.join(outer_dir, 'inner'), private=True)
+        handler = self.storage_handler
+        assert handler.isPrivateNode(self.site.storageNode('%s:inner/doc.md' % outer_name))
+        assert not handler.isPrivateNode(self.site.storageNode('%s:doc.md' % outer_name))
+
+    def test_private_relative_storage_on_an_s3_bucket_root(self, s3_record):
+        """The instance bucket declared on home, the private docs relative to home:
+        the docs must not be served as home files. No request reaches the bucket."""
+        home_name = s3_record('priv_s3_home')
+        other_bucket = s3_record('priv_s3_other', bucket='otherbucket')
+        self._addStorage('priv_s3_docs', implementation='relative',
+                         parent_service=home_name, relative_path='inlinedoc', private=True)
+        handler = self.storage_handler
+        assert handler.isPrivateNode(self.site.storageNode('%s:inlinedoc/doc.md' % home_name))
+        assert not handler.isPrivateNode(self.site.storageNode('%s:inlinedocs/doc.md' % home_name))
+        assert not handler.isPrivateNode(self.site.storageNode('%s:doc.md' % home_name))
+        assert not handler.isPrivateNode(self.site.storageNode('%s:inlinedoc/doc.md' % other_bucket))
+
+    def test_relative_storage_never_reaches_outside_its_path(self, relative_storages):
+        parent_name, child_name = relative_storages
+        service = self.site.storage(child_name)
+        with pytest.raises(GnrException):
+            service.internal_path('../outside.txt')
+        with pytest.raises(GnrException):
+            self.site.storageNode('%s:a/../../outside.txt' % child_name).exists
+        escaping_name = self._addStorage('rel_escaping_storage', implementation='relative',
+                                         parent_service=parent_name, relative_path='docs/../../up')
+        assert self.site.storage(escaping_name).base_path is None
+
+    # ========================================================================
     # Storage Records Changed By Another Process (Bug #1681)
     # ========================================================================
 
@@ -1503,7 +1580,7 @@ class TestStorageHandler(BaseGnrDaemonTest):
         records = []
 
         def insert(service_name, **parameters):
-            parameters = Bag(dict(bucket='mybucket', region_name='eu-west-1', **parameters))
+            parameters = Bag(dict(dict(bucket='mybucket', region_name='eu-west-1'), **parameters))
             record = tblservice.newrecord(service_type='storage', service_name=service_name,
                                           implementation='aws_s3', parameters=parameters)
             tblservice.insert(record)

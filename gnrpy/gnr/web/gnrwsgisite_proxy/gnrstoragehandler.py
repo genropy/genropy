@@ -275,6 +275,41 @@ class BaseStorageHandler:
         params = self.getStorageParameters(storage_name) or {}
         return storage_name in self.PRIVATE_STORAGES or boolean(params.get('private'))
 
+    def isPrivateNode(self, node):
+        """A node is private when its storage is, or when its real location falls
+        inside a private storage, whatever storage name reaches it"""
+        if self.isPrivateStorage(node.service.service_name):
+            return True
+        node_location = self._storageLocation(node.service, node.internal_path)
+        if node_location is None:
+            return False
+        private_names = set(self.PRIVATE_STORAGES)
+        private_names.update(name for name, params in self.storage_params.items()
+                             if boolean(params.get('private')))
+        for storage_name in private_names:
+            service = self.storage(storage_name)
+            private_location = self._storageLocation(service, getattr(service, 'base_path', None))
+            if private_location is None or private_location[0] != node_location[0]:
+                continue
+            root, path = private_location[1], node_location[1]
+            if not root or path == root or path.startswith('%s/' % root.rstrip('/')):
+                return True
+        return False
+
+    def _storageLocation(self, service, path):
+        """(backend, path) of a path of a service: services on the same backend
+        share the location_identifier, a symbolic one has none but local paths"""
+        if path is None:
+            return None
+        identifier = service.location_identifier
+        if identifier is None and os.path.isabs(path):
+            identifier = 'localfs'
+        if identifier is None:
+            return None
+        if identifier == 'localfs':
+            return identifier, os.path.realpath(path)
+        return identifier, path.strip('/')
+
     def getAllStorageParameters(self):
         """Get all storage parameters.
 
