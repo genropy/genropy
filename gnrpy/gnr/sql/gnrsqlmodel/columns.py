@@ -206,14 +206,17 @@ class DbColumnObj(DbBaseColumnObj):
         For localized columns, returns the language-specific column name
         (e.g. ``description_en``) when the current language is one of the
         column's variant languages; any other language, the default one
-        included, reads the base column.
+        included, reads the base column. Languages are matched regardless
+        of case, so ``EN`` from an API call reads ``description_en``.
         """
         base_sqlname = self.attributes.get('sqlname', self.name)
         localized = self.attributes.get('localized')
-        if localized:
-            current_language = self.db.currentEnv.get('current_language')
-            if current_language in localized.split(',')[1:]:
-                return f"{base_sqlname}_{current_language}"
+        current_language = self.db.currentEnv.get('current_language') if localized else None
+        if current_language:
+            current_language = current_language.lower()
+            for language in localized.split(',')[1:]:
+                if language.lower() == current_language:
+                    return f"{base_sqlname}_{language}"
         return base_sqlname
 
     sqlname = property(_get_sqlname)

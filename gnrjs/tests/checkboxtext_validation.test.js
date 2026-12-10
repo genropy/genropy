@@ -215,3 +215,26 @@ test('a dojo widget keeps its own validation dom nodes', () => {
     s.field.widget.cellNode = cellNode;
     assert.equal(s.field._validationDomNode(true), cellNode);
 });
+
+test('a validator that modifies the value writes it to the datapath of a gnrwdg on a datasource change', () => {
+    const s = createForm({validate_case: 'upper'});
+    s.setData('colors', 'r');
+    assert.doesNotThrow(() => s.gnrwdg.setValue('r', {}, 'node'));
+    assert.equal(s.context.genro.getData('outer.record.colors'), 'R');
+    assert.ok(!s.field.hasValidationError());
+});
+
+test('a validator that modifies the value writes it to the datapath of a gnrwdg on a user check', () => {
+    const s = createForm({validate_case: 'upper'});
+    s.setData('colors', 'r');
+    s.gnrwdg.validate(true);
+    assert.equal(s.context.genro.getData('outer.record.colors'), 'R');
+});
+
+test('a dojo widget still gets the modified value through its own setValue', () => {
+    const s = createForm({});
+    const written = [];
+    s.field.widget = {setValue: (v) => written.push(v)};
+    s.field.setValidatedValue('R');
+    assert.deepEqual(written, ['R']);
+});
