@@ -8,12 +8,14 @@ the legacy 50 ms completion polling interval.
 
 ## Configuration and rollback
 
-Add this switch to the `<experimental>` tag of the instance's
+The fetch transport is the default: an instance whose `<experimental>` tag
+has no `dojo_xhr_patch` attribute uses it. To keep the original Dojo XHR
+transport, set any other value in the `<experimental>` tag of the instance's
 `instanceconfig.xml`:
 
 ```xml
 <experimental>
-    <page dojo_xhr_patch="fetch"/>
+    <page dojo_xhr_patch="disabled"/>
 </experimental>
 ```
 
@@ -23,10 +25,10 @@ cannot override the instance setting. The patch is installed when the client
 is constructed, before application initialization. Requests made before that
 point continue to use the original transport.
 
-To roll back, remove the attribute (or the node if otherwise empty), restart
-the instance, and reload browser pages. Existing pages keep their installed
-transport until reloaded. Only the exact value `fetch` enables the patch;
-absent or other values leave Dojo unchanged.
+To roll back, set `dojo_xhr_patch="disabled"`, restart the instance, and
+reload browser pages. Existing pages keep their installed transport until
+reloaded. An absent attribute or the value `fetch` enables the patch; any other
+value leaves Dojo unchanged.
 
 The patch lives in `genro_patch.js`, so no vendor bundle rebuild is required.
 Deploy the matching Python and JavaScript changes together and refresh any
