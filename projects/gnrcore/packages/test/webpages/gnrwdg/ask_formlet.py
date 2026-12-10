@@ -18,7 +18,8 @@ flips ``genro.startArgs.useFormletsInJsFb`` on the fly, so the cases without
 an explicit ``formlet`` can be compared without restarting the instance. The
 dateTimeTextBox menu is built with its widget, so that case is rebuilt when
 the switch changes. The dynamicform case has its own switch for
-``df_formlet``: instance flag ``use_formlets_in_dynamicform``, True or False.
+``df_formlet``: instance flag ``use_formlets_in_dynamicform`` (on by default),
+True or False.
 """
 
 from gnr.core.gnrbag import Bag

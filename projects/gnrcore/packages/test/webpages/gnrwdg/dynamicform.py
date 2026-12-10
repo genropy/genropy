@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 
-"""DynamicForm pane: formbuilder (default) vs formlet backend
+"""DynamicForm pane: formlet (default) vs formbuilder backend
 
-The dynamic form pane is normally laid out by ``formbuilder``, which resolves to
-the HTML table backend unless the site preference ``theme.use_formlets`` or
-``pageOptions['useFormlet']`` is on. ``df_formlet=True`` asks for the CSS grid
-backend for that pane alone, whatever the global switch says. Without
-``df_formlet`` the pane follows the experimental instance flag
-``<experimental><gui use_formlets_in_dynamicform="true"/></experimental>``.
+The dynamic form pane is laid out as a CSS grid formlet unless the instance
+switches it off with
+``<experimental><gui use_formlets_in_dynamicform="false"/></experimental>``.
+``df_formlet=True`` / ``df_formlet=False`` decides for one pane, whatever the
+instance says. ``df_formlet=False`` goes through ``formbuilder``, which resolves
+to the HTML table backend unless the site preference ``theme.use_formlets`` or
+``pageOptions['useFormlet']`` is on.
 
 The flag travels through the whole family, so a relation based pane asks for it
 the same way::
@@ -97,8 +98,8 @@ class GnrCustomWebPage(object):
     def test_0_formbuilder_vs_formlet(self, pane):
         """Same field set, both backends, side by side
 
-        The left pane is the default path (formbuilder, HTML table), the right one
-        passes df_formlet=True. Type the same values in both and compare the record
+        The left pane passes df_formlet=False (formbuilder, HTML table), the right
+        one df_formlet=True. Type the same values in both and compare the record
         bag and the fire counter under each column: they must match.
         """
         self._checklist(
@@ -110,16 +111,15 @@ class GnrCustomWebPage(object):
             'validation: Colore is mandatory, Taglia is rejected outside 1:60.',
             'save payload: the two record bags must be identical for the same input.')
         box = pane.gridbox(columns=2, gap='15px', margin='10px')
-        self._dfColumn(box, 'Default: formbuilder', 'fb')
+        self._dfColumn(box, 'df_formlet=False: formbuilder', 'fb', df_formlet=False)
         self._dfColumn(box, 'df_formlet=True: formlet', 'fl', df_formlet=True)
 
     def test_1_default_path_regression(self, pane):
-        """Default path, pages split over tabs
+        """Formbuilder path, pages split over tabs
 
         Same chain th_product reaches through dynamicFieldsPane: remoteDynamicForm
         feeds dynamicFormPage, which splits the rows by their page and builds a
-        formbuilder group per tab. Nothing here passes df_formlet, so this is the
-        untouched behaviour.
+        formbuilder group per tab. df_formlet=False keeps the legacy table.
         """
         self._checklist(
             pane,
@@ -129,7 +129,7 @@ class GnrCustomWebPage(object):
             '"Totale" sits on Extra and its operands on Main: the formula must '
             'resolve there too, not render "error".')
         box = pane.gridbox(columns=1, margin='10px', max_width='620px')
-        self._dfColumn(box, 'Default: formbuilder, paged', 'fbp', paged=True)
+        self._dfColumn(box, 'df_formlet=False: formbuilder, paged', 'fbp', df_formlet=False, paged=True)
 
     def test_2_formlet_multipage(self, pane):
         """Formlet path, pages split over tabs
@@ -157,5 +157,5 @@ class GnrCustomWebPage(object):
             'Colore empty or Verde: neither "Garanzia mesi" nor "Omaggio" is shown, on both sides.',
             'Colore Rosso: both appear, with their labels, on both sides.')
         box = pane.gridbox(columns=2, gap='15px', margin='10px')
-        self._dfColumn(box, 'Default: formbuilder', 'gfb', grouped=True)
+        self._dfColumn(box, 'df_formlet=False: formbuilder', 'gfb', df_formlet=False, grouped=True)
         self._dfColumn(box, 'df_formlet=True: formlet', 'gfl', df_formlet=True, grouped=True)

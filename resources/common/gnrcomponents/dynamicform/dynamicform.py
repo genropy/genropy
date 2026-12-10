@@ -491,7 +491,7 @@ class DynamicForm(BaseComponent):
 
     def df_useFormlet(self,df_formlet=None):
         if df_formlet is None:
-            return self.application.experimentalFlag('gui','use_formlets_in_dynamicform')
+            return self.application.experimentalFlag('gui','use_formlets_in_dynamicform',default=True)
         return df_formlet
 
     def df_formletColumns(self,ncol=None,colswidth=None):
