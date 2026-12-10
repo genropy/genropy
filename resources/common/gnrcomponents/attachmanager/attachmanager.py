@@ -708,8 +708,20 @@ class AttachManager(BaseComponent):
         wrapper = pane.div(datapath=datapath,nodeId=nodeId,_class='atc_chips',
                            dropTarget=True,dropTypes='Files',
                            onDrop="genro.nodeById('%s').attr.onDrop(dropInfo,files);" %uploaderId,
+                           **({} if parentForm else {'parentForm':False}),
                            **kwargs)
         self.subscribeTable(table,True)
+        # the upload chip leads, so it stays in sight however many attachments follow
+        wrapper.dropUploader(label=addLabel or '!!Attach',openOnClick=True,
+                             ask=ask,
+                             onUploadingMethod=self.onUploadingAttachment,
+                             onUploadedMethod=self.onUploadedAttachment,
+                             rpc_maintable_id=maintable_id.replace('^','=') if maintable_id else '=#FORM.pkey',
+                             rpc_attachment_table=table,
+                             onResult="this.fireEvent('.reload',true);%s" %(uploader_kwargs.pop('onResult',None) or ''),
+                             _class='atc_chips_add',nodeId=uploaderId,
+                             **{f'rpc_{k}':v for k,v in default_kwargs.items()},
+                             **uploader_kwargs)
         mb = wrapper.multibutton(value='^.clicked',sticky=False,caption='atc_chip_caption',
                                  deleteAction="""if(this.form && this.form.isDisabled()){
                                                      return;
@@ -722,16 +734,6 @@ class AttachManager(BaseComponent):
                  _else='this.store.clear();',_reloader='^.reload',
                  liveUpdateUnattended=True,**store_kwargs)
         wrapper.div(emptyMessage or '!!No attachments',_class='atc_chips_message')
-        wrapper.dropUploader(label=addLabel or '!!Attach',openOnClick=True,
-                             ask=ask,
-                             onUploadingMethod=self.onUploadingAttachment,
-                             onUploadedMethod=self.onUploadedAttachment,
-                             rpc_maintable_id=maintable_id.replace('^','=') if maintable_id else '=#FORM.pkey',
-                             rpc_attachment_table=table,
-                             onResult="this.fireEvent('.reload',true);%s" %(uploader_kwargs.pop('onResult',None) or ''),
-                             _class='atc_chips_add',nodeId=uploaderId,
-                             **{f'rpc_{k}':v for k,v in default_kwargs.items()},
-                             **uploader_kwargs)
         formId = '%s_form' %nodeId
         wrapper.thFormHandler(table=table,formId=formId,datapath='.preview',
                               formResource='gnrcomponents/attachmanager/attachmanager:FormChips',
@@ -755,8 +757,9 @@ class AttachManager(BaseComponent):
         wrapper.dataController("genro.dom.setClass(chips,'atc_chips_isempty',!(store && store.len()));",
                                store='^.store',chips=wrapper.js_domNode)
         if parentForm:
-            wrapper.dataController("genro.dom.setClass(chips,'atc_chips_locked',locked);",
-                                   locked='^#FORM.controller.locked',chips=wrapper.js_domNode)
+            wrapper.dataController("genro.dom.setClass(chips,'atc_chips_locked',this.form?this.form.isDisabled():false);",
+                                   locked='^#FORM.controller.locked',status='^#FORM.controller.status',
+                                   chips=wrapper.js_domNode)
         return wrapper
 
     @public_method
