@@ -44,8 +44,11 @@ class BaseStorageHandler:
         site: The GnrWsgiSite instance this handler belongs to
     """
 
-    # the docs of gnr.web.gnrdocumentation, served only by sys/ep_doc
-    PRIVATE_STORAGES = {'inlinedoc'}
+    # holds the home of every workspace, so no url may serve it
+    INSTANCE_STORAGE = 'instance'
+
+    # inlinedoc: the docs of gnr.web.gnrdocumentation, served only by sys/ep_doc
+    PRIVATE_STORAGES = {'inlinedoc', INSTANCE_STORAGE}
 
     # Default configurations for built-in storage services
     DEFAULT_STORAGE_CONFIGS = {
@@ -123,7 +126,7 @@ class BaseStorageHandler:
         Aggregates configurations from three sources with priority:
         1. Database (sys.service table) - Highest priority
         2. Site config (siteconfig.xml services section)
-        3. Default configs (DEFAULT_STORAGE_CONFIGS) - Fallback
+        3. Default configs (DEFAULT_STORAGE_CONFIGS, _builtinStorageDefaults) - Fallback
 
         The parameters are stored in self.storage_params as:
         {
@@ -138,26 +141,47 @@ class BaseStorageHandler:
         for service_name, config in self.DEFAULT_STORAGE_CONFIGS.items():
             self.storage_params[service_name] = dict(config)
 
-        # Add dynamic defaults that depend on site properties
-        if hasattr(self.site, 'site_static_dir'):
-            self._setStorageParams('home',
-                parameters={'base_path': self.site.site_static_dir},
-                implementation='local'
-            )
-            self._setStorageParams('site',
-                parameters={'base_path': self.site.site_static_dir},
-                implementation='local'
-            )
-            self._setStorageParams('mail',
-                parameters={'base_path': f'{self.site.site_static_dir}/mail'},
-                implementation='local'
-            )
-
         # Override with site config
         self._loadStorageParametersFromSiteConfig()
 
         # Override with database config (highest priority)
         self._loadStorageParametersFromDb()
+
+        for service_name, params in self._builtinStorageDefaults().items():
+            self.storage_params.setdefault(service_name, params)
+
+    def _builtinStorageDefaults(self):
+        """The built-in storages nobody declared.
+
+        Without an instance root they are folders of site_static_dir. With one,
+        home belongs to the workspace and inlinedoc to the instance: siblings
+        under the root, never one inside the other, since a url serves home
+        and with it everything below it.
+        """
+        defaults = {}
+        if hasattr(self.site, 'site_static_dir'):
+            static_dir = self.site.site_static_dir
+            defaults['home'] = {'implementation': 'local', 'base_path': static_dir}
+            defaults['site'] = {'implementation': 'local', 'base_path': static_dir}
+            defaults['mail'] = {'implementation': 'local', 'base_path': f'{static_dir}/mail'}
+        if self.INSTANCE_STORAGE in self.storage_params:
+            workspace = self._workspaceDomain()
+            home_path = f'_domains/{workspace}/home' if workspace else 'home'
+            defaults['home'] = {'implementation': 'relative',
+                                'parent_service': self.INSTANCE_STORAGE, 'relative_path': home_path}
+            defaults['mail'] = {'implementation': 'relative',
+                                'parent_service': 'home', 'relative_path': 'mail'}
+            defaults['inlinedoc'] = {'implementation': 'relative',
+                                     'parent_service': self.INSTANCE_STORAGE, 'relative_path': 'inlinedoc'}
+        return defaults
+
+    def _workspaceDomain(self):
+        """The domain of this handler when it is a workspace of a multidomain
+        site; None for the root domain and for single-domain sites."""
+        domain = self.domain if self.domain else self.site.currentDomain
+        if self.site.multidomain and domain and domain != self.site.rootDomain:
+            return domain
+        return None
 
     def _loadStorageParametersFromSiteConfig(self):
         """Load storage parameters from site configuration.
@@ -234,12 +258,7 @@ class BaseStorageHandler:
             return
 
         # Query all storage services from database
-        # Use explicit domain if set, otherwise fall back to currentDomain
-        storename = False
-        domain = self.domain if self.domain else self.site.currentDomain
-        if self.site.multidomain and domain and domain != self.site.rootDomain:
-            storename = domain
-        with self.site.db.tempEnv(storename=storename):
+        with self.site.db.tempEnv(storename=self._workspaceDomain() or False):
             services = self.site.db.table('sys.service').query(
                 where='$service_type=:st',
                 st='storage',
@@ -312,12 +331,7 @@ class BaseStorageHandler:
         self._params_ts[service_name] = datetime.now()
         self._dropServiceInstance(service_name)
         # Query the specific service record
-        # Use explicit domain if set, otherwise fall back to currentDomain
-        storename = False
-        domain = self.domain if self.domain else self.site.currentDomain
-        if self.site.multidomain and domain and domain != self.site.rootDomain:
-            storename = domain
-        with self.site.db.tempEnv(storename=storename):
+        with self.site.db.tempEnv(storename=self._workspaceDomain() or False):
             service_record = self.site.db.table('sys.service').record(
                 service_type='storage',
                 service_name=service_name,

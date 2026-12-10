@@ -1329,6 +1329,36 @@ class TestStorageHandler(BaseGnrDaemonTest):
             for service_name in ('rel_sc_parent', 'rel_sc_child'):
                 storage_type.service_instances.pop(service_name, None)
 
+    def test_instance_root_places_home_and_inlinedoc_side_by_side(self, monkeypatch):
+        """#2032: an instance root declared in siteconfig carries home, mail and
+        inlinedoc as relative storages, none of them inside home."""
+        root_dir = os.path.join(self.test_dir, 'instance_root')
+        os.makedirs(root_dir, exist_ok=True)
+        config = Bag(self.site.config)
+        config.setItem('services.storage.instance', None,
+                       implementation='local', base_path=root_dir)
+        monkeypatch.setattr(self.site, 'config', config)
+        monkeypatch.setattr(self.site.domains[self.site.currentDomain], '_storage_handler',
+                            LegacyStorageHandler(self.site))
+        storage_type = self.services_handler('storage')
+        scoped = ('instance', 'home', 'mail', 'inlinedoc')
+        for service_name in scoped:
+            storage_type.service_instances.pop(service_name, None)
+        try:
+            assert self.site.storage('home').base_path == '%s/home' % root_dir
+            assert self.site.storage('mail').base_path == '%s/home/mail' % root_dir
+            assert self.site.storage('inlinedoc').base_path == '%s/inlinedoc' % root_dir
+            for path, content in (('home:scope/a.txt', 'home'), ('inlinedoc:scope/b.md', 'doc')):
+                with self.site.storageNode(path, autocreate=-1).open(mode='w') as output_file:
+                    output_file.write(content)
+            assert os.path.isfile(os.path.join(root_dir, 'home', 'scope', 'a.txt'))
+            assert os.path.isfile(os.path.join(root_dir, 'inlinedoc', 'scope', 'b.md'))
+            assert not self.site.storageNode('home:inlinedoc/scope/b.md').exists
+            assert self.site.storage_handler.isPrivateStorage('instance')
+        finally:
+            for service_name in scoped:
+                storage_type.service_instances.pop(service_name, None)
+
     def test_relative_storage_builtin_parent(self):
         """Test a relative storage whose parent is the built-in home storage."""
         service_name = self._addStorage('rel_home_storage', implementation='relative',
