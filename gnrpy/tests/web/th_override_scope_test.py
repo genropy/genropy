@@ -58,7 +58,7 @@ class _FakeApp:
     def __init__(self, packages):
         self.packages = packages
 
-    def experimentalFlag(self, group, name):
+    def experimentalFlag(self, group, name, default=False):
         return False
 
 

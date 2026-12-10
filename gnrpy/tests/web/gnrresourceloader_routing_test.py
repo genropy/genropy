@@ -19,7 +19,7 @@ class _FakeStatic:
 
 
 class _FakeApp:
-    def experimentalFlag(self, group, name):
+    def experimentalFlag(self, group, name, default=False):
         return False
 
 
