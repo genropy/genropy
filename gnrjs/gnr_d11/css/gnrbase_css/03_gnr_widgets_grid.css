@@ -236,6 +236,19 @@ div.cellContent{
 .textAreaIsEditor .jodit-container:not(.jodit_fullsize) .jodit-workplace{
     min-height: 0;
 }
+/* an external editor (joditEditor, MDEditor) failing its validate_* has the error on its
+   host: the editor's own frame shows it like a dojo field, red border and tinted area.
+   MDEditor's writing area is transparent, so the tint of the host already shows through */
+.gnr-jodit-host.dijitError .jodit-container:not(.jodit_fullsize),
+.dijitError > .toastui-editor-defaultUI{
+    border-color: #c06060; /* fallback for older browsers */
+    border-color: color-mix(in srgb, var(--status-error, #E53935) 60%, var(--field-border, #AEAEB2));
+}
+.gnr-jodit-host.dijitError .jodit-workplace,
+.gnr-jodit-host.dijitError .jodit-workplace > iframe{
+    background-color: #fdf0f0; /* fallback */
+    background-color: color-mix(in srgb, var(--status-error, #E53935) 7%, var(--field-bg, white));
+}
 .textAreaIsEditor .textAreaWrapperButtons{
     display: flex;
     align-self: flex-end;

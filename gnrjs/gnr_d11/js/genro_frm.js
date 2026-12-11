@@ -2237,6 +2237,9 @@ dojo.declare("gnr.GnrFrmHandler", null, {
     resolvePendingValidation:function(sourceNode){
         var vpath = sourceNode.absDatapath(sourceNode.attr.value);
         var datanode = genro.getDataNode(vpath);
+        if(!datanode){
+            return;
+        }
         var recordOwnerNode = this.recordOwnerNode(datanode);
         if(!recordOwnerNode){
             return;

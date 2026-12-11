@@ -42,3 +42,14 @@ class GnrCustomWebPage(object):
         pane.MDEditor(value='^.rec.text', htmlpath='.rec.html', height='300px', width='400px',
                       initialEditType='wysiwyg')
         pane.simpleTextArea(value='^.rec.html', readOnly=True, height='60px', width='400px')
+
+    def test_5_notnull(self, pane):
+        "validate_notnull in a form: an empty editor makes the form invalid, also on the first load (#633)"
+        form = pane.frameForm(frameCode='md_notnull', height='420px', width='600px',
+                              datapath='.md_notnull', border='1px solid silver')
+        form.formStore(storeType='Item', handler='memory', locationpath='.#parent.record')
+        form.top.slotToolbar('*,semaphore,formcommands,5')
+        box = form.center.contentPane(datapath='.record', padding='10px')
+        box.MDEditor(value='^.body', validate_notnull=True, height='260px', width='100%')
+        box.simpleTextArea(value='^.body', readOnly=True, height='60px', width='100%')
+        form.dataController('this.form.load()', _onStart=True)
