@@ -178,6 +178,9 @@
 .atc_chips_isempty .atc_chips_message{
     display: block;
 }
+.atc_chips_isempty .atc_chips_add{
+    order: 1;
+}
 .atc_chips_locked .multibutton_closer,
 .atc_chips_locked .atc_chips_add{
     display: none;

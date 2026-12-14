@@ -37,6 +37,7 @@ from gnr.core.gnrcrypto import AuthTokenGenerator
 from gnr.lib.services import ServiceHandler
 from gnr.lib.services.antivirus import AntivirusUnavailable
 from gnr.app.pathresolver import PathResolver
+from gnr.sql.gnrsql_exceptions import GnrSqlMissingTable
 from gnr.app.gnrapp import GnrPackage
 from gnr.web import logger
 from gnr.web.gnrmanual import ManualCache
@@ -880,6 +881,8 @@ class GnrWsgiSite(object):
         if not url.startswith(f'{external_host}/'):
             return None
         path_list = self.pathListFromUrl(url[len(external_host):])
+        if 'ep_table' in path_list[:3]:
+            return self._attachmentNodeFromEndpoint(path_list)
         if path_list and not self.storageType(path_list):
             # the dbstore or domain segment
             path_list = path_list[1:]
@@ -889,6 +892,30 @@ class GnrWsgiSite(object):
         if node is None or self.storage_handler.isPrivateNode(node):
             return None
         return node
+
+    def _attachmentNodeFromEndpoint(self, path_list):
+        """The file of an attachment served at sys/ep_table/<pkg>/<tbl>/<pkey>/get/filepath,
+           when the user of the current page may read it as sys/ep_table would let him"""
+        if path_list[:2] != ['sys', 'ep_table']:
+            path_list = path_list[1:]
+        if path_list[:2] != ['sys', 'ep_table'] or path_list[5:] != ['get', 'filepath']:
+            return None
+        try:
+            tblobj = self.db.table('.'.join(path_list[2:4]))
+        except GnrSqlMissingTable:
+            return None
+        if not hasattr(tblobj, '_atcStorageNode'):
+            return None
+        readTags = tblobj.column('filepath').attributes.get('readTags')
+        if readTags is not False:
+            page = self.currentPage
+            if page is None or not page.user or \
+                    not self.gnrapp.checkResourcePermission(readTags, page.userTags):
+                return None
+        record = tblobj.record(path_list[4], ignoreMissing=True).output('dict')
+        if not record.get('filepath'):
+            return None
+        return tblobj._atcStorageNode(record)
 
     def storageDispatcher(self,path_list,environ,start_response,storageType=None,**kwargs):
         storageNode = self.storageNodeFromPathList(path_list, storageType)
