@@ -1454,6 +1454,15 @@ dojo.declare("gnr.widgets.video", gnr.widgets.baseHtml, {
 
 });
 dojo.declare("gnr.widgets.baseExternalWidget", gnr.widgets.baseHtml, {
+    _creating:function(attributes, sourceNode) {
+        // validate_* stay in sourceNode.attr, where the validator reads them,
+        // and never reach the dom node as attributes
+        var validations = objectExtract(attributes, 'validate_*');
+        if (objectNotEmpty(validations)) {
+            sourceNode.setValidations();
+        }
+        return this.inherited(arguments);
+    },
     setExternalWidget:function(sourceNode,externalWidget){
         sourceNode.externalWidget = externalWidget;
         sourceNode.externalWidget.gnr = this;
@@ -1463,6 +1472,12 @@ dojo.declare("gnr.widgets.baseExternalWidget", gnr.widgets.baseHtml, {
             }
         }
         externalWidget.sourceNode = sourceNode;
+        // the library loads asynchronously: a record loaded before the editor existed
+        // was never validated, so the pending check of the load runs now
+        var formHandler = sourceNode.hasValidations() ? sourceNode.getFormHandler() : null;
+        if (formHandler) {
+            formHandler.resolvePendingValidation(sourceNode);
+        }
     }
 });
 

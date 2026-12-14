@@ -172,6 +172,10 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             else {
                 if (kw.reason != this ) {
                     this.updateAttrBuiltObj(prop, kw, trigger_reason);
+                } else if (this.externalWidget && prop == 'value' && kw.evt != 'del') {
+                    // a dojo widget validates the user's change before writing it:
+                    // an external editor writes first, so its own change is validated here
+                    this.validateExternalValue(kw.value, trigger_reason);
                 }
             }
         }
@@ -1482,6 +1486,9 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             }else{
                 this.rebuild();
             }
+            if (attr == 'value' && kw.evt != 'del') {
+                this.validateExternalValue(value, trigger_reason);
+            }
             return;
         }
         else if (attr == '_class') {
@@ -1912,6 +1919,17 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             return true;
         }
     },
+
+    validateExternalValue: function(value, trigger_reason) {
+        // an external editor (joditEditor, MDEditor) has no dojo widget validating it
+        if (!this.hasValidations()) {
+            return;
+        }
+        var formHandler = this.getFormHandler();
+        if (formHandler) {
+            formHandler.validateFromDatasource(this, value, trigger_reason);
+        }
+    },
     getElementLabel:function(){
         //a formlet lbl lives on the labledbox wrapper (buildLblWrapper); '&nbsp;' is its placeholder
         var wrapper = this.getLabelWrapper();
@@ -1971,7 +1989,7 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             if(this.form){
                 this.form.updateInvalidField(this, this.attrDatapath('value'));
             }
-        }else if(this.gnrwdg && this.hasValidations()){
+        }else if((this.gnrwdg || this.externalWidget) && this.hasValidations()){
             this.updateValidationClasses();
             var domnode = this._validationDomNode();
             if(domnode){
@@ -2218,6 +2236,9 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
         }
         if (this.gnrwdg && this.gnrwdg.validationDomNode) {
             return this.gnrwdg.validationDomNode();
+        }
+        if (this.externalWidget) {
+            return this.domNode;
         }
         return null;
     },

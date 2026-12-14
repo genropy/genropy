@@ -210,3 +210,15 @@ class GnrCustomWebPage(object):
         fb.simpleTextArea(value='^.h100', lbl='100px', height='100px', editor=True)
         bc = pane.borderContainer(height='60px', width='600px', margin_top='8px')
         bc.contentPane(region='center').simpleTextArea(value='^.in_pane', editor=True)
+
+    def test_19_notnull(self, pane):
+        "validate_notnull in a form: an empty editor makes the form invalid, also on the first load (#633)"
+        form = pane.frameForm(frameCode='jodit_notnull', height='360px', width='760px',
+                              datapath='.jodit_notnull', border='1px solid silver')
+        form.formStore(storeType='Item', handler='memory', locationpath='.#parent.record')
+        form.top.slotToolbar('*,semaphore,formcommands,5')
+        box = form.center.contentPane(datapath='.record', padding='10px')
+        box.joditEditor(value='^.body', validate_notnull=True, toolbar='minimal', height='200px')
+        box.simpleTextarea(value='^.body', height='60px', width='100%',
+                           font_family='monospace', font_size='12px', margin_top='8px', readOnly=True)
+        form.dataController('this.form.load()', _onStart=True)
