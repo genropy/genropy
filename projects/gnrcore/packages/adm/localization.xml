@@ -833,7 +833,7 @@
 		<user_preference path="webpages/user_preference.py" ext="py">
 			<en_user_preference_panel base="User preference panel" it="Preferenze utente" en="User preference panel"/>
 				<en_close base="Close" de="Schließen" en="Close" fr="Près" it="Chiudi"/>
-				<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"/>
+				<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"/>
 				<en_apply base="Apply" en="Apply" it="Applica"/>
 				<en_confirm fr="Confirmer" en="Confirm" de="Bestätigen" it="Conferma" base="Confirm" zh="确认"/>
 		</user_preference>

@@ -105,7 +105,7 @@
 
 	<resources>
 		<docu_components path="resources/docu_components.py" ext="py">
-			<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"/>
+			<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"/>
 				<en_cancel base="Cancel" de="Stornieren" en="Cancel" fr="Annuler" it="Annulla"/>
 				<en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"/>
 				<en_title base="Title" de="Titel" en="Title" fr="Titre" it="Titolo"/>
