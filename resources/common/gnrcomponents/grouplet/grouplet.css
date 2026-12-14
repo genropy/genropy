@@ -99,6 +99,11 @@
     cursor: pointer;
 }
 
+/* the stepper only goes back: a completed step after the active one is not a target */
+.wizard_step.active ~ .wizard_step.completed {
+    cursor: default;
+}
+
 .wizard_circle {
     width: 26px;
     height: 26px;
@@ -196,6 +201,10 @@
     background: color-mix(in srgb, var(--text-color, #444) 6%, transparent);
 }
 
+.wizard_stepper_vertical .wizard_step.active ~ .wizard_step.completed:hover {
+    background: none;
+}
+
 .wizard_stepper_vertical .wizard_circle {
     flex: none;
 }
@@ -208,7 +217,7 @@
     white-space: normal;
 }
 
-/* --- Per-step summary (stepSummary), on completed steps only ---
+/* --- Per-step summary (stepSummary), on completed steps and the active one ---
    circle | caption, and the summary under the caption, as tall as its text */
 .wizard_step_summary {
     display: none;
@@ -224,13 +233,13 @@
     row-gap: 3px;
 }
 
-.wizard_stepper_vertical .wizard_step.completed .wizard_step_summary {
+.wizard_stepper_vertical .wizard_step:is(.completed, .active) .wizard_step_summary {
     display: block;
     grid-column: 2;
     overflow-wrap: anywhere;
 }
 
-.wizard_step.completed .wizard_step_summary:empty {
+.wizard_step:is(.completed, .active) .wizard_step_summary:empty {
     display: none;
 }
 
@@ -242,15 +251,15 @@
     border-radius: 0;
 }
 
-.wizard_stepper_vertical .wizard_step.completed:has(.wizard_step_summary:not(:empty)) {
+.wizard_stepper_vertical .wizard_step:is(.completed, .active):has(.wizard_step_summary:not(:empty)) {
     overflow: hidden;
 }
 
-.wizard_stepper_vertical .wizard_step.completed:has(.wizard_step_summary:not(:empty)) .wizard_circle {
+.wizard_stepper_vertical .wizard_step:is(.completed, .active):has(.wizard_step_summary:not(:empty)) .wizard_circle {
     position: relative;
 }
 
-.wizard_stepper_vertical .wizard_step.completed:has(.wizard_step_summary:not(:empty)) .wizard_circle::after {
+.wizard_stepper_vertical .wizard_step:is(.completed, .active):has(.wizard_step_summary:not(:empty)) .wizard_circle::after {
     content: '';
     position: absolute;
     left: calc(50% - 1px);
@@ -260,7 +269,16 @@
     background: var(--accent-color, #007AFF);
 }
 
-.wizard_stepper_vertical .wizard_step.completed:has(.wizard_step_summary:not(:empty)) + .wizard_connector {
+/* the rail takes the colour of the connector it joins; the last step joins none */
+.wizard_stepper_vertical .wizard_step:is(.completed, .active):has(.wizard_step_summary:not(:empty)):has(+ .wizard_connector:not(.completed)) .wizard_circle::after {
+    background: var(--border-color, #ccc);
+}
+
+.wizard_stepper_vertical .wizard_step:is(.completed, .active):has(.wizard_step_summary:not(:empty)):last-child .wizard_circle::after {
+    display: none;
+}
+
+.wizard_stepper_vertical .wizard_step:is(.completed, .active):has(.wizard_step_summary:not(:empty)) + .wizard_connector {
     height: 4px;
     margin-top: 0;
 }

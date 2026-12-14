@@ -543,3 +543,193 @@ test('a step that does not save enters the next step at once', () => {
     });
     assert.equal(frameData.step_index, 1);
 });
+
+function fakeElement() {
+    const classes = new Set();
+    const circle = {textContent: '', set innerHTML(v) { this.textContent = v === '&#10003;' ? '✓' : v; }};
+    return {
+        classes, circle,
+        classList: {
+            add: (...names) => names.forEach(n => classes.add(n)),
+            remove: (...names) => names.forEach(n => classes.delete(n)),
+            toggle: (name, on) => (on ? classes.add(name) : classes.delete(name))
+        },
+        querySelector: () => circle
+    };
+}
+
+function createNavigator(context, {stepForm = null, field = null, record = null} = {}) {
+    const labels = ['one', 'two', 'three', 'four'];
+    const data = {step_index: 0, wizard_reached_index: 0, wizard_steps: new context.gnr.GnrBag()};
+    for (const label of labels) data.wizard_steps.setItem(label, null, {code: label, grouplet_caption: label});
+    if (field) data.wizard_step_field = field;
+    const elements = {};
+    labels.forEach((label, i) => {
+        elements['wiz_step_' + i] = fakeElement();
+        if (i) elements['wiz_conn_' + i] = fakeElement();
+    });
+    const grouplet = vm.runInContext('gnr_grouplet', context);
+    const frameNode = {
+        form: record ? {getFormData: () => record, opStatus: null} : null,
+        getRelativeData: p => data[p.slice(1)],
+        setRelativeData: (p, v) => {
+            data[p.slice(1)] = v;
+            if (p === '.step_index') grouplet.wizardUpdateStep(frameNode, v, 'Done', 'wiz');
+        }
+    };
+    context.genro.getFrameNode = () => frameNode;
+    context.genro.formById = () => stepForm;
+    context.genro.nodeById = id => (elements[id] ? {domNode: elements[id]} : null);
+    grouplet.wizardUpdateStep(frameNode, 0, 'Done', 'wiz');
+    const state = () => labels.map((l, i) => [...elements['wiz_step_' + i].classes][0]);
+    const circles = () => labels.map((l, i) => elements['wiz_step_' + i].circle.textContent);
+    const connectors = () => labels.slice(1).map((l, i) => elements['wiz_conn_' + (i + 1)].classes.has('completed'));
+    return {data, grouplet, state, circles, connectors};
+}
+
+test('going back keeps every step reached completed, with its tick', () => {
+    const context = createContext();
+    const nav = createNavigator(context);
+    nav.grouplet.wizardNext(null, 'wiz');
+    nav.grouplet.wizardNext(null, 'wiz');
+    assert.deepEqual(nav.state(), ['completed', 'completed', 'active', 'pending']);
+    nav.grouplet.wizardGoTo(null, 0, 'wiz');
+    assert.equal(nav.data.step_index, 0);
+    assert.equal(nav.data.wizard_reached_index, 2);
+    assert.deepEqual(nav.state(), ['active', 'completed', 'completed', 'pending']);
+    assert.deepEqual(nav.circles(), ['1', '✓', '✓', '4']);
+    assert.deepEqual(nav.connectors(), [true, true, false]);
+});
+
+function storedRecordForm(context, record, attrs = {}) {
+    const lazySaves = [];
+    const form = Object.assign(context.genro.getFrameNode().form, {
+        isNewRecord: () => false, getCurrentPkey: () => 'PK1', saveDisabled: () => false,
+        lazySave: cb => { lazySaves.push(record.getItem('wizard_step')); cb(); }
+    }, attrs);
+    return {form, lazySaves};
+}
+
+test('a click on the stepper only goes back, never forward', () => {
+    const context = createContext();
+    const step = createForm(context, {isValid: () => true, changed: false});
+    const nav = createNavigator(context, {stepForm: step.form});
+    nav.grouplet.wizardNext(null, 'wiz');
+    nav.grouplet.wizardNext(null, 'wiz');
+    nav.grouplet.wizardGoTo(null, 0, 'wiz');
+    for (const target of [0, 1, 2]) {
+        nav.grouplet.wizardGoTo(null, target, 'wiz');
+        assert.equal(nav.data.step_index, 0);
+    }
+    assert.deepEqual(nav.state(), ['active', 'completed', 'completed', 'pending']);
+    nav.grouplet.wizardNext(null, 'wiz');
+    assert.equal(nav.data.step_index, 1, 'forward is Next, one step at a time');
+});
+
+test('the resume field follows every step change when the record is saved, backwards too', () => {
+    const context = createContext();
+    const record = new context.gnr.GnrBag();
+    const nav = createNavigator(context, {field: 'wizard_step', record});
+    const {lazySaves} = storedRecordForm(context, record);
+    nav.data.wizard_save_on_next = true;
+    nav.grouplet.wizardNext(null, 'wiz');
+    nav.grouplet.wizardNext(null, 'wiz');
+    assert.equal(record.getItem('wizard_step'), 'three');
+    nav.grouplet.wizardGoTo(null, 1, 'wiz');
+    assert.equal(record.getItem('wizard_step'), 'two');
+    assert.equal(nav.data.wizard_step_name, 'two');
+    nav.grouplet.wizardGoTo(null, 0, 'wiz');
+    assert.equal(record.getItem('wizard_step'), 'one');
+    nav.grouplet.wizardNext(null, 'wiz');
+    assert.equal(record.getItem('wizard_step'), 'two');
+    assert.deepEqual(lazySaves, ['two', 'three', 'two', 'one', 'two']);
+});
+
+test('without a save to follow, looking back leaves the record clean', () => {
+    for (const [saveOnNext, attrs] of [[null, {}], [true, {saveDisabled: () => true}],
+                                       [true, {isNewRecord: () => true}]]) {
+        const context = createContext();
+        const record = new context.gnr.GnrBag();
+        const nav = createNavigator(context, {field: 'wizard_step', record});
+        const {lazySaves} = storedRecordForm(context, record, attrs);
+        record.setItem('wizard_step', 'three');
+        nav.data.wizard_save_on_next = saveOnNext;
+        nav.data.step_index = 2;
+        nav.data.wizard_reached_index = 2;
+        nav.grouplet.wizardGoTo(null, 0, 'wiz');
+        assert.equal(nav.data.step_index, 0);
+        assert.equal(record.getItem('wizard_step'), 'three');
+        assert.deepEqual(lazySaves, []);
+    }
+    const context = createContext();
+    const record = new context.gnr.GnrBag();
+    const nav = createNavigator(context, {field: 'wizard_step', record});
+    record.setItem('wizard_step', 'three');
+    nav.grouplet.wizardGoTo(null, 1, 'wiz');
+    nav.grouplet.wizardNext(null, 'wiz');
+    assert.equal(record.getItem('wizard_step'), 'three', 'only progress past the stored step is written');
+    nav.grouplet.wizardNext(null, 'wiz');
+    nav.grouplet.wizardNext(null, 'wiz');
+    assert.equal(record.getItem('wizard_step'), 'four');
+});
+
+test('Back on a reopened record neither saves it nor writes the resume field', () => {
+    const context = createContext();
+    const record = new context.gnr.GnrBag();
+    const nav = createNavigator(context, {field: 'wizard_step', record});
+    const {lazySaves} = storedRecordForm(context, record);
+    record.setItem('wizard_step', 'four');
+    nav.data.wizard_save_on_next = true;
+    nav.data['FORM.wizard_reopened'] = 'PK1';
+    nav.data.step_index = 3;
+    nav.data.wizard_reached_index = 3;
+    nav.grouplet.wizardGoTo(null, 1, 'wiz');
+    assert.equal(nav.data.step_index, 1);
+    assert.deepEqual(lazySaves, []);
+    assert.equal(record.getItem('wizard_step'), 'four');
+});
+
+test('Back during a save under way waits for it, then goes back and saves', () => {
+    const context = createContext();
+    const record = new context.gnr.GnrBag();
+    const step = createForm(context, {changed: true, save: () => assert.fail('nothing is written during the save')});
+    const nav = createNavigator(context, {stepForm: step.form, field: 'wizard_step', record});
+    const watches = {};
+    const {form, lazySaves} = storedRecordForm(context, record, {opStatus: 'saving'});
+    form.sourceNode = {watch: (name, condition, callback) => { watches[name] = {condition, callback}; }};
+    record.setItem('wizard_step', 'three');
+    nav.data.wizard_save_on_next = true;
+    nav.data.step_index = 2;
+    nav.grouplet.wizardGoTo(null, 1, 'wiz');
+    nav.grouplet.wizardGoTo(null, 0, 'wiz');
+    assert.equal(nav.data.step_index, 2);
+    assert.equal(record.getItem('wizard_step'), 'three');
+    assert.deepEqual(Object.keys(watches), ['wizard_back'], 'the last Back replaces the pending one');
+    assert.ok(!watches.wizard_back.condition());
+    form.opStatus = null;
+    step.form.changed = false;
+    assert.ok(watches.wizard_back.condition());
+    watches.wizard_back.callback();
+    assert.equal(nav.data.step_index, 0);
+    assert.deepEqual(lazySaves, ['one']);
+});
+test('Back from a step that saves on Next stores the step to resume on a saved record', () => {
+    for (const [saveOnNext, isNew, expected] of [[true, false, 1], ['three', false, 1], ['one,two', false, 0],
+                                                 [null, false, 0], [true, true, 0]]) {
+        const context = createContext();
+        const record = new context.gnr.GnrBag();
+        let onReload = null;
+        const step = createForm(context, {changed: true, save: kw => { onReload = kw && kw.onReload; }});
+        const nav = createNavigator(context, {stepForm: step.form, field: 'wizard_step', record});
+        const {lazySaves} = storedRecordForm(context, record, {isNewRecord: () => isNew});
+        nav.data.wizard_save_on_next = saveOnNext;
+        nav.data.step_index = 2;
+        nav.data.wizard_saved_pkey = 'PK1';
+        nav.grouplet.wizardGoTo(null, 0, 'wiz');
+        assert.equal(nav.data.step_index, 0);
+        assert.equal(lazySaves.length, 0, 'the main record waits for the step form');
+        if (onReload) onReload();
+        assert.deepEqual(lazySaves, expected ? ['one'] : []);
+        if (expected) assert.equal(nav.data.wizard_saved_pkey, null);
+    }
+});

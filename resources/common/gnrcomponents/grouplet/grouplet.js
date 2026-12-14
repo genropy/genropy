@@ -41,15 +41,16 @@ var gnr_grouplet = {
         var nodes = steps.getNodes();
         var currentNode = nodes[idx];
         var isLast = idx >= nodes.length - 1;
+        var mainForm = frameNode.form;
+        var saveOnLeave = !isLast && mainForm && currentNode && this._wizardSavesOn(frameNode, currentNode.label);
         if (!isLast) {
-            this._wizardSetStepName(frameNode, idx + 1, true);
+            this._wizardSetStepName(frameNode, idx + 1, saveOnLeave);
         }
         // lazySave: a silent save, no 'saved' toast on every page. On a saved
         // record it reloads nothing, so no load consumes wizard_saved_pkey.
-        var mainForm = frameNode.form;
         var inserting = false;
         var savingRecord = null;
-        if (!isLast && mainForm && currentNode && this._wizardSavesOn(frameNode, currentNode.label)) {
+        if (saveOnLeave) {
             var isNew = mainForm.isNewRecord();
             // A saved record enters the next step when its save is done, so the
             // step is built on what was saved; a failed save stays on the step.
@@ -149,21 +150,46 @@ var gnr_grouplet = {
             frameNode.setRelativeData('.wizard_page', 'steps');
             frameNode.setRelativeData('.wizard_showing_summary', false);
         }
-        if (targetIdx > idx) {
-            if (targetIdx == idx + 1) {
-                this.wizardNext(sourceNode, frameCode);
-            }
+        // the stepper only goes back: forward is Next, which validates the
+        // step and runs what the application does on leaving it
+        if (targetIdx >= idx) { return; }
+        var mainForm = frameNode.form;
+        if (mainForm && mainForm.opStatus) {
+            // the reload ending a save under way marks the record clean: what
+            // Back writes meanwhile would never be saved
+            var that = this;
+            mainForm.sourceNode.watch('wizard_back', function() { return !mainForm.opStatus; },
+                function() { that.wizardGoTo(sourceNode, targetIdx, frameCode); });
             return;
         }
-        if (targetIdx < idx) {
-            var formId = frameCode + '_step_form';
-            var form = genro.formById(formId);
-            if (form && form.changed) {
-                form.save();
-            }
-            this._wizardSetStepName(frameNode, targetIdx);
-            frameNode.setRelativeData('.step_index', targetIdx);
+        var form = genro.formById(frameCode + '_step_form');
+        var leaving = frameNode.getRelativeData('.wizard_steps').getNodes()[idx];
+        var saveMain = leaving ? this._wizardBackSave(frameNode, leaving.label) : null;
+        this._wizardSetStepName(frameNode, targetIdx, !!saveMain);
+        if (form && form.changed) {
+            form.save(saveMain ? {onReload: saveMain} : undefined);
+        } else if (saveMain) {
+            saveMain();
         }
+        frameNode.setRelativeData('.step_index', targetIdx);
+    },
+
+    // Leaving backwards a step that saves on Next saves a stored record too,
+    // so the step to resume on is stored and closing has nothing pending. A
+    // step that does not save keeps its changes unsaved, as on Next. Not a
+    // reopened record: its save locks it again (the <frameCode>_reopen flow).
+    _wizardBackSave: function(frameNode, stepLabel) {
+        var mainForm = frameNode.form;
+        if (!(mainForm && this._wizardSavesOn(frameNode, stepLabel))
+                || mainForm.isNewRecord() || mainForm.saveDisabled()
+                || frameNode.getRelativeData('#FORM.wizard_reopened') == mainForm.getCurrentPkey()) {
+            return null;
+        }
+        return function() {
+            mainForm.lazySave(function() {
+                frameNode.setRelativeData('.wizard_saved_pkey', null);
+            });
+        };
     },
 
     // saveOnNext: true on every step, or the comma-separated names of the steps that save
@@ -173,16 +199,19 @@ var gnr_grouplet = {
         return saveOn === true || saveOn.split(',').indexOf(stepLabel) >= 0;
     },
 
-    _wizardSetStepName: function(frameNode, idx, advancing) {
+    // saving: a save of the record follows, so the step the user is on is
+    // stored whatever the direction. Otherwise only progress is written:
+    // looking back would leave a change nobody saves.
+    _wizardSetStepName: function(frameNode, idx, saving) {
         var nodes = frameNode.getRelativeData('.wizard_steps').getNodes();
         var node = nodes[idx];
         frameNode.setRelativeData('.wizard_step_name', node ? node.label : null);
         var field = frameNode.getRelativeData('.wizard_step_field');
-        if (!(advancing && field && node && frameNode.form)) { return; }
+        if (!(field && node && frameNode.form)) { return; }
         var record = frameNode.form.getFormData();
         var stored = record.getItem(field);
-        var storedIdx = nodes.findIndex(function(n) { return n.label == stored; });
-        if (idx > storedIdx) {
+        if (stored == node.label) { return; }
+        if (saving || idx > nodes.findIndex(function(n) { return n.label == stored; })) {
             record.setItem(field, node.label);
         }
     },
@@ -222,22 +251,34 @@ var gnr_grouplet = {
             nextLabel = saveLabel;
         }
         sourceNode.setRelativeData('.next_label', nextLabel);
-        this._updateStepperUI(nodes, idx, frameCode);
+        if (!(sourceNode.getRelativeData('.wizard_reached_index') >= idx)) {
+            sourceNode.setRelativeData('.wizard_reached_index', idx);
+        }
+        this.wizardRefreshStepper(sourceNode, frameCode);
     },
 
-    _updateStepperUI: function(nodes, activeIdx, frameCode) {
+    // every step up to the furthest one reached stays completed, whichever is active
+    wizardRefreshStepper: function(sourceNode, frameCode) {
+        var steps = sourceNode.getRelativeData('.wizard_steps');
+        var idx = sourceNode.getRelativeData('.step_index');
+        if (!steps || idx == null) { return; }
+        var reached = Math.max(sourceNode.getRelativeData('.wizard_reached_index') || 0, idx);
+        this._updateStepperUI(steps.getNodes(), idx, frameCode, reached);
+    },
+
+    _updateStepperUI: function(nodes, activeIdx, frameCode, reachedIdx) {
         for (var i = 0; i < nodes.length; i++) {
             var stepNode = genro.nodeById(frameCode + '_step_' + i);
             if (!stepNode) { continue; }
             var el = stepNode.domNode;
             el.classList.remove('completed', 'active', 'pending');
             var circle = el.querySelector('.wizard_circle');
-            if (i < activeIdx) {
-                el.classList.add('completed');
-                circle.innerHTML = '&#10003;';
-            } else if (i === activeIdx) {
+            if (i === activeIdx) {
                 el.classList.add('active');
                 circle.textContent = String(i + 1);
+            } else if (i <= reachedIdx) {
+                el.classList.add('completed');
+                circle.innerHTML = '&#10003;';
             } else {
                 el.classList.add('pending');
                 circle.textContent = String(i + 1);
@@ -245,7 +286,7 @@ var gnr_grouplet = {
             if (i > 0) {
                 var connNode = genro.nodeById(frameCode + '_conn_' + i);
                 if (connNode) {
-                    connNode.domNode.classList.toggle('completed', i <= activeIdx);
+                    connNode.domNode.classList.toggle('completed', i <= reachedIdx);
                 }
             }
         }
