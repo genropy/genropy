@@ -5197,6 +5197,7 @@ dojo.declare("gnr.widgets.BaseCombo", gnr.widgets.baseDojo, {
         dojo.addClass(widget.domNode.childNodes[0], tag);
         this.connectFocus(widget);
         this.connectPaste(widget);
+        this.connectInput(widget);
         this.connectForUpdate(widget, sourceNode);
     },
     mixin_onSpeechEnd:function(){
@@ -5251,6 +5252,15 @@ dojo.declare("gnr.widgets.BaseCombo", gnr.widgets.baseDojo, {
             navigator.clipboard.read().then(function(){
                 widget._startSearchFromInput();
             });
+        });
+    },
+
+    // text inserted without key events: dictation, autocorrect, suggestions, long-press accents
+    connectInput:function(widget){
+        dojo.connect(widget.focusNode,'input',function(evt){
+            if(!evt.isComposing){
+                widget._deferSearchFromInput();
+            }
         });
     },
 
@@ -5816,6 +5826,7 @@ dojo.declare("gnr.widgets.DynamicBaseCombo", gnr.widgets.BaseCombo, {
         dojo.addClass(widget.domNode.childNodes[0], tag);
         this.connectFocus(widget, savedAttrs, sourceNode);
         this.connectPaste(widget);
+        this.connectInput(widget);
         if(savedAttrs.connectedArrowMenu && widget.downArrowNode){
             var connectedMenu = savedAttrs.connectedArrowMenu; 
             genro.src.onBuiltCall(function(){
