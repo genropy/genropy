@@ -184,6 +184,18 @@ class EnvMixin(GnrSqlDbBaseMixin):
             if pkg.attributes.get('readOnly')
         ]
 
+    def readStoreEnv(self, storename: str | bool | None) -> TempEnv:
+        """Return a :class:`TempEnv` on the store :meth:`execute` reads from
+        when it is given *storename*.
+
+        Args:
+            storename: The ``_storename`` of a query or record: a store name,
+                ``False`` for the root store, ``None`` for the current one.
+        """
+        if storename is False:
+            storename = self.rootstore
+        return self.tempEnv(storename=storename) if storename else self.tempEnv()
+
     # -- store identity helpers ---------------------------------------------
 
     def usingRootstore(self) -> bool:

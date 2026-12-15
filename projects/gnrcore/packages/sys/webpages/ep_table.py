@@ -44,7 +44,7 @@ class GnrCustomWebPage(object):
         else:
             if version:
                 kwargs['version'] = version
-            download_url = self.db.application.site.externalUrl(f"/sys/ep_table/{tblobj.fullname.replace('.','/')}/{pkey}/get/{source}",force_download=True,**kwargs)
+            download_url = self.db.application.site.externalUrl(tblobj.endpointPath(pkey,'get',source),force_download=True,**kwargs)
             tpl = self.getResourceContent(resource='ep_table/download_file_tpl', ext='html')
             return templateReplace(
                 tpl,{'download_url':download_url}
