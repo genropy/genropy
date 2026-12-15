@@ -448,6 +448,7 @@ class LoginComponent(BaseComponent):
         with self.connectionStore() as cs:
             proof = cs.getItem('external_verified_user')
             # A different dialog (e.g. password recovery) must leave a pending provider login alone.
+            # A plain username has no expiry: any login dialog consumes it, so it cannot stay pending.
             if isinstance(proof, Bag) and proof['user'] != self.external_verified_user:
                 proof = None
             elif proof:
@@ -459,7 +460,11 @@ class LoginComponent(BaseComponent):
             ps.setItem('login_external_user',user)
 
     def login_externalChecked(self, user, provider=None):
-        """Legacy providers pass a username. A named provider must supply an absolute deadline."""
+        """True when this page claimed the external login of ``user``, and of ``provider`` if given.
+
+        Legacy providers pass a username. A named provider must supply an absolute deadline.
+        Not a read-only check: an expired proof is cleared together with the checked avatar,
+        so the pending login of the page has to start again."""
         proof = self.pageStore().getItem('login_external_user')
         if not isinstance(proof, Bag):
             return bool(provider is None and user and proof == user)

@@ -5,6 +5,7 @@ store is a real one, on an in-process ``SiteRegister`` as in
 ``siteregister_serverstore_changes_test.py``. The group menu test authenticates
 real ``adm`` users on the ``test_invoice`` sqlite database.
 """
+import functools
 import importlib.util
 import os
 import pathlib
@@ -25,11 +26,16 @@ LOGIN = (pathlib.Path(__file__).parents[3] / 'projects' / 'gnrcore'
          / 'packages' / 'adm' / 'resources' / 'login.py')
 
 
-def _login_component():
+@functools.cache
+def _login_module():
     spec = importlib.util.spec_from_file_location('adm_login', LOGIN)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.LoginComponent
+    return module
+
+
+def _login_component():
+    return _login_module().LoginComponent
 
 
 class _FakeDaemon:
@@ -450,12 +456,12 @@ def test_a_failed_login_keeps_the_external_user_for_a_retry():
 
 
 def _timed_page(application, monkeypatch):
-    page = _external_page(application, None)
+    page = _bind(_external_page(application, None), 'login_doLogin', 'login_changePassword')
     page.external_verified_user = 'lg_single'
     proof = Bag(user='lg_single', provider='example', deadline=1300)
     with page.connectionStore() as cs:
         cs.setItem('external_verified_user', proof)
-    monkeypatch.setitem(page.login_externalChecked.__globals__, 'time', lambda: 1299)
+    monkeypatch.setattr(_login_module(), 'time', lambda: 1299)
     page.login_claimExternalUser()
     return page
 
@@ -477,15 +483,15 @@ def test_timed_external_login_is_claimed_once(application, monkeypatch):
     assert page.login_checkAvatar(user='lg_single', password='wrong')['avatar.user'] == 'lg_single'
     assert not page.login_checkPwd(user='lg_single', password='wrong')
     page.avatar = types.SimpleNamespace(user='lg_single')
-    assert _login_component().login_changePassword(page, current_password='wrong') == 'Wrong password'
+    assert page.login_changePassword(current_password='wrong') == 'Wrong password'
 
 
 def test_timed_external_login_expires_before_submit(application, monkeypatch):
     page = _timed_page(application, monkeypatch)
     assert page.login_checkAvatar(user='lg_single', password='wrong')['avatar.user'] == 'lg_single'
-    monkeypatch.setitem(page.login_externalChecked.__globals__, 'time', lambda: 1300)
+    monkeypatch.setattr(_login_module(), 'time', lambda: 1300)
     login = _login('lg_single', 'LGMAIN')
-    assert _login_component().login_doLogin(page, rootenv=Bag(), login=login) == {'error': 'Invalid login'}
+    assert page.login_doLogin(rootenv=Bag(), login=login) == {'error': 'Invalid login'}
     assert not page.login_isChecked(login)
     assert page.pageStore().getItem('login_external_user') is None
     assert not page.logged
