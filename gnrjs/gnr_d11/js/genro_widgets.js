@@ -1524,15 +1524,22 @@ dojo.declare("gnr.widgets.baseDojo", gnr.widgets.baseHtml, {
         var validateresult;
         valueAttr = objectUpdate(objectUpdate({}, datanode.attr), valueAttr);
         if(typeof(value)=='string' && sourceNode._shortcutsDict){
-            value = value.replace(/\b(\w)+\b/gim, function(m){
+            var expanded = value.replace(/\b(\w)+\b/gim, function(m){
                 if(m){
                     return sourceNode._shortcutsDict[m] || m;
                 }
                 return m;
                 
             });
-            if(sourceNode.widget){
-                sourceNode.widget.setValue(value)
+            // the nested change fired by setValue would write the node first, and the write
+            // below, made with the attributes read before it, would drop its _loadedValue
+            if(expanded!==value){
+                value = expanded;
+                if(sourceNode.widget){
+                    sourceNode._modifying = true;
+                    sourceNode.widget.setValue(value);
+                    sourceNode._modifying = false;
+                }
             }
         }
         if (sourceNode.hasValidations()) {
