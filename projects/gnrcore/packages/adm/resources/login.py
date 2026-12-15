@@ -38,6 +38,7 @@ class LoginComponent(BaseComponent):
 
     @customizable
     def loginDialog(self,pane,gnrtoken=None,closable_login=None,**kwargs):
+        self.login_claimExternalUser()
         closable_login = self.closable_login if closable_login is None else closable_login
         doLogin = self.avatar is None and self.auth_page
         if doLogin and not closable_login and self.login_splash_url:
@@ -272,7 +273,8 @@ class LoginComponent(BaseComponent):
         device = self.login_deviceChecked(login['user'])
         if not device and page_store.getItem('login_device_required'):
             return {'error':'!![en]This user must log in with GenroApp'}
-        if (device and self.db.table('adm.user_device').loginMode() == 'signature') or self.login_ticketChecked(login['user']):
+        if (device and self.db.table('adm.user_device').loginMode() == 'signature') or self.login_ticketChecked(login['user']) \
+                or self.login_externalChecked(login['user']):
             kwargs['authenticate'] = False
         derived = page_store.getItem('login_rootenv_derived') or Bag()
         checked_rootenv = page_store.getItem('login_checked_rootenv') or Bag()
@@ -303,6 +305,7 @@ class LoginComponent(BaseComponent):
         self.login_setChecked(None)
         self.login_setDevice(None)
         self.login_setTicket(None)
+        self.login_setExternal(None)
         self.connectionStore().setItem('defaultRootenv',rootenv) #no need to be locked because it's just one set
         return self.login_newWindow(rootenv=rootenv)
 
@@ -336,8 +339,9 @@ class LoginComponent(BaseComponent):
         device_tbl = self.db.table('adm.user_device')
         device = self.login_deviceChecked(user)
         # a device signature of this page names the user: in mode signature it replaces the password;
-        # so does a GenroApp ticket of this page
-        authenticate = not ((device and device_tbl.loginMode() == 'signature') or self.login_ticketChecked(user))
+        # so does a GenroApp ticket of this page, or the external login (oidc, passkeys...) it was built for
+        authenticate = not ((device and device_tbl.loginMode() == 'signature') or self.login_ticketChecked(user)
+                            or self.login_externalChecked(user))
         try:
             avatar = self.application.getAvatar(user, password=password,group_code=group_code,
                                                 authenticate=authenticate)
@@ -433,6 +437,24 @@ class LoginComponent(BaseComponent):
         """True when a GenroApp ticket consumed by this page named ``user``."""
         ticket_user = self.pageStore().getItem('login_ticket')
         return bool(ticket_user and user and ticket_user == user)
+
+    def login_claimExternalUser(self):
+        """Move the user an external login (oidc, passkeys...) verified from the connection store
+        to this page: only the login of this page skips the password for that user."""
+        with self.connectionStore() as cs:
+            user = cs.getItem('external_verified_user')
+            if user:
+                cs.setItem('external_verified_user',None)
+        self.login_setExternal(user)
+
+    def login_setExternal(self,user):
+        with self.pageStore() as ps:
+            ps.setItem('login_external_user',user)
+
+    def login_externalChecked(self,user):
+        """True when the external login this page was built for verified ``user``."""
+        external_user = self.pageStore().getItem('login_external_user')
+        return bool(external_user and user and external_user == user)
 
     @public_method(sessionless=True)
     def login_ticketLogin(self,ticket=None):

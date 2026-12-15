@@ -94,7 +94,7 @@ class _AppPage(_Page):
 
 def _bind(page, *names):
     cls = _login_component()
-    for name in names:
+    for name in names + ('login_claimExternalUser', 'login_setExternal', 'login_externalChecked'):
         setattr(page, name, types.MethodType(getattr(cls, name), page))
     return page
 
@@ -329,3 +329,114 @@ def test_a_new_check_clears_a_pending_code(application):
     page.login_checkAvatar(user='lg_single', password='secret')
     page.login_doLogin(rootenv=Bag(), login=_login('lg_single', 'LGMAIN'))
     assert page.logged == ['lg_single']
+
+
+class _CompletedLoginPage(_Page):
+    """A page whose ``doLogin`` succeeds: the tail of ``login_doLogin`` runs."""
+    workdate = None
+    language = None
+
+    def __init__(self):
+        super().__init__()
+        self.register.connection_register.create('c1')
+
+    def connectionStore(self):
+        return ServerStore(self.register, 'connection', 'c1')
+
+    def doLogin(self, login=None, **kwargs):
+        super().doLogin(login=login, **kwargs)
+        login['error'] = None
+        self.avatar = types.SimpleNamespace(user=login['user'], user_id='U1')
+
+    def login_genroappDevice(self):
+        return False
+
+    def login_enforceWorkdate(self, rootenv):
+        pass
+
+    def login_newWindow(self, rootenv=None):
+        return rootenv
+
+
+def _external_page(application, user):
+    page = _bind(_AppPage(application), 'login_checkAvatar', 'login_setChecked', 'login_isChecked',
+                 'login_completeRootEnv', 'login_selectableGroups', 'login_require2fa', 'login_canSetWorkdate',
+                 'login_deviceChecked', 'login_ticketChecked', 'login_setTicket', 'login_ticketLogin',
+                 'login_deviceRegistration', 'login_genroappDevice', 'login_checkPwd')
+    with page.connectionStore() as cs:
+        cs.setItem('external_verified_user', user)
+    return page
+
+
+def test_get_avatar_ignores_the_external_user_of_the_connection(application):
+    page = _external_page(application, 'lg_single')
+    assert application.getAvatar('lg_single', password='wrong', authenticate=True, page=page) is None
+
+
+def test_login_dialog_moves_the_external_user_to_its_page(application):
+    page = _external_page(application, 'lg_single')
+    page.login_claimExternalUser()
+    assert page.connectionStore().getItem('external_verified_user') is None
+    assert page.login_externalChecked('lg_single')
+    assert not page.login_externalChecked('lg_no2fa')
+
+
+def test_the_external_user_of_the_page_is_checked_without_password(application):
+    page = _external_page(application, 'lg_single')
+    page.login_claimExternalUser()
+    result = page.login_checkAvatar(user='lg_single', password='lg_single')
+    assert result['avatar.user'] == 'lg_single'
+    assert page.login_isChecked(_login('lg_single', 'LGMAIN'))
+
+
+def test_another_user_still_needs_the_password(application):
+    page = _external_page(application, 'lg_single')
+    page.login_claimExternalUser()
+    assert not page.login_checkAvatar(user='lg_no2fa', password='lg_single')
+
+
+def test_an_unclaimed_external_user_needs_the_password(application):
+    page = _external_page(application, 'lg_single')
+    assert not page.login_checkAvatar(user='lg_single', password='lg_single')
+
+
+def test_the_screen_lock_does_not_honour_the_external_user(application):
+    page = _external_page(application, 'lg_single')
+    page.login_claimExternalUser()
+    assert page.login_checkPwd(user='lg_single', password='wrong') is False
+    assert page.login_checkPwd(user='lg_single', password='secret') is True
+
+
+def test_login_of_the_external_user_skips_the_password():
+    page = _page()
+    page.login_setChecked('alice')
+    page.login_setExternal('alice')
+    page.login_doLogin(rootenv=Bag(), login=_login('alice'))
+    assert page.do_login_kwargs['authenticate'] is False
+
+
+def test_login_of_another_user_keeps_the_password():
+    page = _page()
+    page.login_setChecked('bob')
+    page.login_setExternal('alice')
+    page.login_doLogin(rootenv=Bag(), login=_login('bob'))
+    assert 'authenticate' not in page.do_login_kwargs
+
+
+def test_a_completed_login_spends_the_external_user():
+    page = _bind(_CompletedLoginPage(), 'login_doLogin', 'login_setChecked', 'login_isChecked',
+                 'login_setSelectedRootenv', 'login_deviceChecked', 'login_ticketChecked', 'login_setTicket',
+                 'login_setDevice')
+    page.login_setChecked('alice')
+    page.login_setExternal('alice')
+    page.login_doLogin(rootenv=Bag(), login=_login('alice'))
+    assert page.logged == ['alice']
+    assert not page.login_externalChecked('alice')
+
+
+def test_a_failed_login_keeps_the_external_user_for_a_retry():
+    page = _page()
+    page.login_setChecked('alice')
+    page.login_setExternal('alice')
+    assert page.login_doLogin(rootenv=Bag(), login=_login('alice')) == {'error': 'stop here'}
+    assert page.login_externalChecked('alice')
