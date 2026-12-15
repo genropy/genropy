@@ -1452,7 +1452,15 @@ class TableBase(object):
         currentPage = self.db.currentPage
         if currentPage:
             endpoint_pars['_current_page_id'] = currentPage.page_id
-        return self.db.application.site.externalUrl(f"/sys/ep_table/{self.fullname.replace('.','/')}/{pkey}/{baseEndpoint}/{source}",**endpoint_pars)
+        return self.db.application.site.externalUrl(self.endpointPath(pkey,baseEndpoint,source),**endpoint_pars)
+
+    def endpointPath(self,pkey,endpoint,source):
+        """Path of the sys/ep_table page serving source of the record pkey of the current store"""
+        path = f"/sys/ep_table/{self.fullname.replace('.','/')}/{pkey}/{endpoint}/{source}"
+        # in multidomain externalUrl already puts the domain, that is the store, before the path
+        if self.db.usingRootstore() or self.db.usingMultiStore() or self.db.multidomain:
+            return path
+        return f'/{self.db.currentStorename}{path}'
 
     def hosting_copyToInstance(self,
                                source_instance=None,
