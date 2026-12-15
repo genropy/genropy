@@ -512,7 +512,7 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
         }
         
     },
-    setAttributeInDatasource: function(attrname, value, doTrigger, attributes) {
+    setAttributeInDatasource: function(attrname, value, doTrigger, attributes, forceChanges) {
         doTrigger = (doTrigger == null) ? this:doTrigger;
         var path = this.attrDatapath(attrname);
         if (isBag(attributes)) {
@@ -536,7 +536,13 @@ dojo.declare("gnr.GnrDomSourceNode", gnr.GnrBagNode, {
             }
             attributes = snapshot;
         }
+        var currentNode = genro._data.getNode(path);
+        var forceValueTrigger = forceChanges && currentNode && isEqual(currentNode._value, value);
         genro._data.setItem(path, value, attributes, {'doTrigger':doTrigger,'lazySet':true});
+        if (forceValueTrigger) {
+            // no attributes: the value listeners fire, the ?attr ones keep the lazy outcome above
+            genro._data.setItem(path, value, null, {'doTrigger':doTrigger});
+        }
     },
     defineForm: function(formId, formDatapath, controllerPath, pkeyPath,kw) {
         this.form = new gnr.GnrFrmHandler(this, formId, formDatapath, controllerPath, pkeyPath,kw);

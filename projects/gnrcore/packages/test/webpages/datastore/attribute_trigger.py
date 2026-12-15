@@ -71,6 +71,28 @@ class GnrCustomWebPage(object):
             """genro.setData(this.absDatapath('.target?tag'), 'bypath_'+genro.getCounter(),
                           {other:'other_'+genro.getCounter()});""")
 
+    def test_2_grid_multiselection(self, pane):
+        """Grid selectedId with a multiple selection. selectedId keeps the first selected row, so
+        Cmd-click on a second row leaves it unchanged, yet the selection changed and the counter must
+        step: controllers read the whole selection from that trigger. The same holds for a Shift
+        range and for Cmd-click removing a row other than the first. 'Republish selection' writes
+        the same selection again and must move nothing"""
+        box = pane.div(datapath='.t2')
+        box.data('.store', self.gridStore())
+        box.data('.id_triggers', 0)
+        box.bagGrid(frameCode='t2_grid', storepath='.store', struct=self.gridStruct,
+                    grid_nodeId='t2_selgrid', height='180px',
+                    addrow=False, delrow=False, batchAssign=False)
+        fb = box.formlet(cols=2)
+        fb.div('^.id_triggers', lbl='selectedId triggers')
+        fb.div('^.grid.selectedId', lbl='selectedId')
+        fb.div('^.selected_rows', lbl='Selected rows seen by the trigger')
+        box.dataController("""SET .id_triggers = n+1;
+                              SET .selected_rows = genro.wdgById('t2_selgrid').getSelectedPkeys().join(',');""",
+                           selectedId='^.grid.selectedId', n='=.id_triggers')
+        box.div(margin='5px').button('Republish selection').dataController(
+            "genro.nodeById('t2_selgrid').publish('updatedSelectedRow');")
+
     def gridStruct(self, struct):
         r = struct.view().rows()
         r.cell('name', name='Name', width='12em', edit=True)
