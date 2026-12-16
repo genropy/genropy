@@ -28,12 +28,15 @@ import _thread
 import uuid
 import base64
 import inspect
-from types import FunctionType, MethodType
 from io import IOBase
 from functools import total_ordering
 from chardet.universaldetector import UniversalDetector
 
-from gnr.core.gnrdecorator import extract_kwargs # keep for compatibility
+from genro_toolbox import mixins as _mixins
+from genro_toolbox.mixins import cloneClass as cloneClass
+from gnr.core import gnrdecorator as _decorators
+
+extract_kwargs = _decorators.extract_kwargs
 
 try:
     file_types = (file, IOBase)
@@ -345,14 +348,6 @@ def args(*args, **kwargs):
     """TODO"""
     return (args, kwargs)
 
-def cloneClass(name, source_class):
-    """TODO
-
-    :param name: TODO
-    :param source_class: TODO"""
-    return type(name, source_class.__bases__, dict([(k, v) for k, v in list(source_class.__dict__.items())
-                                                    if not k in ('__dict__', '__module__', '__weakref__', '__doc__')]))
-
 def moduleClasses(m):
     """TODO
 
@@ -367,127 +362,38 @@ def clonedClassMixin(target_class, source_class, methods=None, only_callables=Tr
                 **kwargs)
     return target_class
 
+def _mixinSources(address, *, allow_proxy):
+    """Resolve component addresses with the same cache and errors as GenroPy."""
+    drive, path = os.path.splitdrive(address)
+    alias = None
+    if allow_proxy and ' AS ' in path:
+        path, alias = (part.strip() for part in path.split(' AS '))
+    path, separator, member = path.partition(':')
+    module_name = drive + path
+    module = gnrImport(module_name, avoidDup=True)
+    if module is None:
+        raise GnrException('cannot import module: %s' % module_name)
+    names = moduleClasses(module) if not separator or member == '*' else [member]
+    for name in names:
+        source = getattr(module, name, None)
+        if alias:
+            if not hasattr(source, 'is_proxy'):
+                raise GnrException('%s is not a proxy' % name)
+            source = cloneClass(source.__name__, source)
+            source.proxy_name = alias
+        if source is not None:
+            yield source
+
+
 def classMixin(target_class, source_class, methods=None, only_callables=True,
-               exclude='js_requires,css_requires,py_requires',**kwargs):
-    """Add to the class methods from 'source'.
+               exclude='js_requires,css_requires,py_requires', **kwargs):
+    """Compose Genro resources in loader order using Toolbox method history."""
+    sources = (_mixinSources(source_class, allow_proxy=True)
+               if isinstance(source_class, str) else (source_class,))
+    for source in sources:
+        _mixins.classMixin(target_class, source, methods=methods, only_callables=only_callables,
+                           exclude=exclude, **kwargs)
 
-    :param target_class: TODO
-    :param source_class: TODO
-    :param methods: TODO
-    :param only_callables: TODO
-    :param exclude: TODO. If not *methods* then all methods are added"""
-
-    if isinstance(methods, str):
-        methods = methods.split(',')
-    if isinstance(exclude, str):
-        exclude = exclude.split(',')
-    if isinstance(source_class, str):
-        drive, source_class = os.path.splitdrive(source_class)
-        asProxy = None
-        if ' AS ' in source_class:
-            source_class,asProxy = map(lambda r: r.strip(),source_class.split(' AS '))
-        if ':' in source_class:
-            modulename, clsname = source_class.split(':')
-        else:
-            modulename, clsname = source_class, '*'
-        modulename = '%s%s'%(drive, modulename)
-        m = gnrImport(modulename, avoidDup=True)
-        if m is None:
-            raise GnrException('cannot import module: %s' % modulename)
-        if clsname == '*':
-            classes = moduleClasses(m)
-        else:
-            classes = [clsname]
-        for clsname in classes:
-            source_class = getattr(m, clsname, None)
-            if asProxy:
-                if not hasattr(source_class,'is_proxy'):
-                    raise GnrException('{} is not a proxy'.format(clsname))
-                source_class = cloneClass(source_class.__name__, source_class)
-                source_class.proxy_name = asProxy
-            if source_class:
-                classMixin(target_class, source_class, methods=methods,
-                            only_callables=only_callables, exclude=exclude,
-                            **kwargs)
-        return
-    if source_class is None:
-        return
-    if hasattr(source_class, '__py_requires__'):
-        py_requires_iterator = source_class.__py_requires__(target_class, **kwargs)
-        for cls_address in py_requires_iterator:
-            classMixin(target_class, cls_address, methods=methods,
-                       only_callables=only_callables, exclude=exclude,
-                       **kwargs)
-    exclude_list = dir(type) + ['__weakref__', '__onmixin__', '__on_class_mixin__', '__py_requires__','proxy']
-    if exclude:
-        exclude_list.extend(exclude)
-    mlist = [k for k in dir(source_class) if
-             ((only_callables and callable(getattr(source_class, k))) or not only_callables) and not k in exclude_list]
-    if methods:
-        mlist = [item for item in mlist if item in FilterList(methods)]
-    if exclude:
-        mlist = [item for item in mlist if item not in FilterList(exclude)]
-    proxy_name = getattr(source_class, 'proxy_name', None)
-    if not proxy_name:
-        proxy_name = getattr(source_class, 'proxy', None)
-        if proxy_name is True:
-            proxy_name = source_class.__name__.lower()
-    if proxy_name:
-        keyproxy = '{proxy_name}_proxyclass'.format(proxy_name=proxy_name)
-        proxy_class =  getattr(target_class, keyproxy, None)
-        if not proxy_class:
-            proxy_class = getattr(target_class,'proxy_class',BaseProxy)
-            proxy_class = cloneClass('CustomProxy', proxy_class)
-           # proxy_inherites = getattr(source_class,'proxy_inherites',None)
-           # if proxy_inherites:
-           #     for parent_proxy in proxy_inherites.split(','):
-           #         classMixin(proxy_class,parent_proxy)
-            setattr(target_class,keyproxy,proxy_class)
-        target_class = proxy_class
-    routing = {'proxy_name': proxy_name,
-               '__mixin_pkg': getattr(source_class, '__mixin_pkg', None),
-               '__mixin_path': getattr(source_class, '__mixin_path', None)}
-    for name in mlist:
-        original = target_class.__dict__.get(name)
-
-        base_generator = base_visitor(source_class)
-        new = None
-        found = False
-        while not found:
-            base_class = next(base_generator)
-            if name in base_class.__dict__:
-                new = base_class.__dict__.get(name)
-                found = True
-        id_new = str(id(new))
-        if callable(new):
-            new = _routedCallable(new, routing)
-        if getattr(new,'mixin_as',None):
-            if '#' in new.mixin_as:
-                mixin_as = new.mixin_as.replace('#',id_new)
-                if not hasattr(target_class,mixin_as):
-                    new.__order = getmixincount()
-                    setattr(target_class, mixin_as, new)
-            else:
-                setattr(target_class, new.mixin_as, new)
-        else:
-            setattr(target_class, name, new)
-            if original:
-                setattr(target_class, '%s_' % name, original)
-    if hasattr(source_class, '__on_class_mixin__'):
-        source_class.__on_class_mixin__(target_class, **kwargs)
-
-def _routedCallable(func, routing):
-    # source functions are shared by every target: annotating them in place reroutes methods bound elsewhere
-    if isinstance(func, FunctionType):
-        routed = FunctionType(func.__code__, func.__globals__, func.__name__,
-                              func.__defaults__, func.__closure__)
-        routed.__dict__.update(func.__dict__)
-        for attr in ('__kwdefaults__', '__qualname__', '__doc__', '__module__', '__annotations__'):
-            setattr(routed, attr, getattr(func, attr))
-        func = routed
-    for attr, value in routing.items():
-        setattr(func, attr, value)
-    return func
 
 def base_visitor(cls):
     """TODO
@@ -522,116 +428,22 @@ def serializedFuncName(func, cls=None):
         funcName =funcName
     return funcName
 
-@extract_kwargs(mangling=True)
 def instanceMixin(obj, source, methods=None, attributes=None, only_callables=True,
                   exclude='js_requires,css_requires,py_requires',
-                  prefix=None, suffix=None, mangling_kwargs=None,_mixined=None,**kwargs):
-    """Add to the instance obj methods from 'source'
-
-    ``instanceMixin()`` method is decorated with the :meth:`extract_kwargs <gnr.core.gnrdecorator.extract_kwargs>` decorator
-
-    :param obj: TODO
-    :param source: it can be an instance or a class
-    :param methods: If ``None``, then all methods are added
-    :param attributes: TODO
-    :param only_callables: boolean. TODO
-    :param exclude: TODO
-    :param prefix: TODO
-    :param mangling_kwargs: TODO"""
-
-    if _mixined is None:
-        _mixined=[]
-    if isinstance(methods, str):
-        methods = methods.split(',')
-    if isinstance(exclude, str):
-        exclude = exclude.split(',')
-    exclude = exclude or ''
-    if isinstance(source, str):
-        drive, source = os.path.splitdrive(source)
-        if ':' in source:
-            modulename, clsname = source.split(':')
-        else:
-            modulename, clsname = source, '*'
-        modulename = '%s%s'%(drive, modulename)
-        m = gnrImport(modulename, avoidDup=True)
-        if m is None:
-            raise GnrException('cannot import module: %s' % modulename)
-        if clsname == '*':
-            classes = moduleClasses(m)
-        else:
-            classes = [clsname]
-        for clsname in classes:
-            source = getattr(m, clsname, None)
-            if source:
-                instanceMixin(obj, source, methods=methods, only_callables=only_callables, exclude=exclude,
-                         prefix=prefix, suffix=suffix,_mixined=_mixined, **kwargs)
-        return _mixined
+                  prefix=None, suffix=None, mangling_kwargs=None, _mixined=None, **kwargs):
+    """Bind a component or a sequence of module exports to a single receiver."""
     if source is None:
-        return
-    source_dir = dir(source)
-    proxies = {k:getattr(source, k) for k in source_dir if k.endswith('_proxyclass')}
-    blacklist = dir(type) + \
-                ['__weakref__', '__onmixin__','mixin','proxy_class','proxy_class_'] + \
-                list(proxies.keys())
-    mlist = [k for k in source_dir if callable(getattr(source, k)) and not k in blacklist]
-    if methods:
-        mlist = [item for item in mlist if item in FilterList(methods)]
-    if exclude:
-        mlist = [item for item in mlist if item not in FilterList(exclude)]
-    routing = {'__mixin_pkg': getattr(source, '__mixin_pkg', None),
-               '__mixin_path': getattr(source, '__mixin_path', None)}
-    for k,proxyclass in proxies.items():
-        proxy = proxyclass(obj)
-        for mname in dir(proxyclass):
-            proxyitem = inspect.getattr_static(proxyclass, mname)
-            if isinstance(proxyitem, FunctionType) and mname not in dir(type)+['__weakref__', '__onmixin__','mixin','proxy_class','proxy_class_']:
-                setattr(proxy, mname, MethodType(_routedCallable(proxyitem, routing), proxy))
-        setattr(obj,k.replace('_proxyclass',''),proxy)
-    for name in mlist:
-        method = getattr(source, name)
-        if type(method) == MethodType:
-            method = method.__func__
-        id_source = str(id(method))
-        method = _routedCallable(method, routing)
-        k = MethodType(method, obj)
-        mixin_as = getattr(method, 'mixin_as', None)
-        # a hook that already carries __order was named by an earlier mixin: keep its name and position
-        if mixin_as and '#' in mixin_as and not hasattr(method, '__order'):
-            name_as = mixin_as.replace('#', id_source)
-            if not hasattr(obj, name_as):
-                method.__order = getmixincount()
-                setattr(obj, name_as, k)
-                _mixined.append(name_as)
-            continue
-        curr_prefix = prefix
-        name_as =getattr(method,'instance_mixin_as',name)
-        if mangling_kwargs and '_' in name:
-            splitted_name=name.split('_',1)
-            mangling = mangling_kwargs.get(splitted_name[0],None)
-            if mangling:
-                curr_prefix=mangling
-                name=splitted_name[1]
-        if curr_prefix:
-            name_as = '%s_%s' % (curr_prefix, name)
-        if suffix:
-            name_as = '%s_%s' % (name_as, suffix)
-        if hasattr(obj, name_as):
-            original = getattr(obj, name_as)
-            setattr(obj, name_as + '_', original)
-        setattr(obj, name_as, k)
-        _mixined.append(name_as)
-    if not only_callables:
-        attributes = [k for k in source_dir if
-                      not callable(getattr(source, k)) and not k.startswith('_') and not k in exclude]
-    if attributes:
-        if isinstance(attributes, str):
-            attributes = attributes.split(',')
-        for attribute in attributes:
-            if hasattr(source, attribute):
-                setattr(obj, attribute, getattr(source, attribute))
-    if hasattr(source, '__onmixin__'):
-        source.__onmixin__.__func__(obj, _mixinsource=source, **kwargs)
-    return _mixined
+        return None
+    installed = [] if _mixined is None else _mixined
+    sources = (_mixinSources(source, allow_proxy=False)
+               if isinstance(source, str) else (source,))
+    for component in sources:
+        _mixins.instanceMixin(obj, component, methods=methods, attributes=attributes,
+                              only_callables=only_callables, exclude=exclude,
+                              prefix=prefix, suffix=suffix, mangling_kwargs=mangling_kwargs,
+                              _mixined=installed, **kwargs)
+    return installed
+
 
 def safeStr(self, o):
     """Return a safe string

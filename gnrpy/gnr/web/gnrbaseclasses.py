@@ -30,7 +30,7 @@ from gnr.core.gnrhtml import GnrHtmlSrc
 from gnr.core.gnrdecorator import extract_kwargs
 from gnr.core.gnrdict import dictExtract
 from gnr.core.gnrstring import splitAndStrip, slugify, templateReplace
-from gnr.core.gnrlang import GnrObject
+from gnr.core.gnrlang import GnrObject, _mixinSources
 from gnr.core.gnrbag import Bag
 from gnr.core.gnrlang import getUuid, uniquify
 from gnr.web import logger
@@ -120,7 +120,8 @@ class BaseComponent(object):
         from gnr.web.gnrwsgisite import currentSite
         
         loader = currentSite().resource_loader
-        return loader.py_requires_iterator(cls, target_class)
+        for address in loader.py_requires_iterator(cls, target_class):
+            yield from _mixinSources(address, allow_proxy=True)
 
 class BagFieldForm(BaseComponent):
     pass
