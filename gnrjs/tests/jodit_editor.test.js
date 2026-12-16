@@ -458,11 +458,18 @@ test('source view uses CodeMirror, or the plain textarea for any other sourceEdi
 });
 
 test('a writing area lower than one line fits the line, on top of the Jodit iframe style', () => {
-    const {iframeStyle} = initializeWith('codemirror');
+    const {iframeStyle} = initializeWith('codemirror', {height: '20px'});
     assert.ok(iframeStyle.startsWith(JODIT_DEFAULTS.iframeStyle), 'Jodit keeps its own iframe style');
     assert.ok(iframeStyle.endsWith('@media (max-height: 28px){html body{padding-top:0;padding-bottom:0;line-height:100vh;}}'));
     assert.equal(initializeWith('codemirror', {config_iframeStyle: 'body{}'}).iframeStyle, 'body{}',
                  'an iframeStyle given by the caller is left alone');
+});
+
+test('an editor without a declared height does not tie its line to the iframe height', () => {
+    // a value set in a hidden tab sizes the iframe to 0px: with 100vh its body would stay at 0 too
+    const options = initializeWith('codemirror');
+    assert.equal(options.height, 'auto');
+    assert.equal(options.iframeStyle, JODIT_DEFAULTS.iframeStyle);
 });
 
 test('the plain text is written only on blur, and only after a user edit', () => {

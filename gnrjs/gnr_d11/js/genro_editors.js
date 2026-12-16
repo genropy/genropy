@@ -1813,7 +1813,7 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
             options.sourceEditor = 'area';
         }
         if(!('iframeStyle' in options)){
-            options.iframeStyle = Jodit.defaultOptions.iframeStyle + this.oneLineIframeStyle;
+            options.iframeStyle = Jodit.defaultOptions.iframeStyle + (options.height == 'auto' ? '' : this.oneLineIframeStyle);
         }
         var editor = Jodit.make(textarea, options);
         editor._gnrReadOnly = options.readonly;
@@ -2036,7 +2036,8 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
     // Appended to Jodit's own iframe style: a writing area lower than one line (13px at 1.6,
     // plus padding) drops the vertical padding and makes the line as tall as the area, as a
     // one-line input does, so the line fits and no scrollbar shows. 'html body' outweighs
-    // the bodyStyle rule added later.
+    // the bodyStyle rule added later. Only with a declared height: an 'auto' iframe takes the
+    // height of its body, so a value set in a hidden tab (0px) would leave both at 0 for good.
     oneLineIframeStyle: '@media (max-height: 28px){html body{padding-top:0;padding-bottom:0;line-height:100vh;}}',
     // Jodit copies the body's padding and line height onto its placeholder when it shows it,
     // which happens before bodyStyle is applied and before the area has its final height:

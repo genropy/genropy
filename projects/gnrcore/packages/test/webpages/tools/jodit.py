@@ -222,3 +222,12 @@ class GnrCustomWebPage(object):
         box.simpleTextarea(value='^.body', height='60px', width='100%',
                            font_family='monospace', font_size='12px', margin_top='8px', readOnly=True)
         form.dataController('this.form.load()', _onStart=True)
+
+    def test_20_textarea_editor_hidden_tab(self, pane):
+        "simpleTextArea(editor=True) without height: a text loaded while its tab is hidden is there when the tab is opened"
+        tc = pane.tabContainer(height='200px', width='600px')
+        tc.contentPane(title='First').button('Load the note, then open Notes', margin='10px',
+                                             action="SET .note = 'Loaded while hidden';")
+        frame = tc.framePane(title='Notes', frameCode='jodit_hidden_tab')
+        frame.top.slotToolbar('*,5')
+        frame.simpleTextArea(value='^.note', editor=True)
