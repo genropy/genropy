@@ -2116,7 +2116,7 @@ dojo.declare("gnr.GridColumnFilterPane", null, {
         });
         this.clearNode.addEventListener('click',function(){
             that.allChecked = false;
-            that.grid.setColumnFilter(that.cell,null);
+            that.setFilter(null);
             that.clearRange();
             that.renderList();
         });
@@ -2126,7 +2126,22 @@ dojo.declare("gnr.GridColumnFilterPane", null, {
                 genro.nodeById(that.openerId).publish('close');
             }
         });
-        this.setItems(grid.columnFilterValues(cell));
+        this.listNode.textContent = _T('Loading...');
+        grid.loadColumnFilterValues(cell,function(items){
+            that.setItems(items);
+        });
+    },
+
+    setFilter:function(values,range){
+        var result = this.grid.setColumnFilter(this.cell,values,range);
+        if(result instanceof dojo.Deferred){
+            // a virtual grid is filtered on the server: its row count is known when the rows land
+            var that = this;
+            result.addCallback(function(r){
+                that.updateFoot();
+                return r;
+            });
+        }
     },
 
     setRange:function(from,to){
@@ -2145,7 +2160,7 @@ dojo.declare("gnr.GridColumnFilterPane", null, {
             values = this.checkedValues(this.checkedKeys());
         }
         this.allChecked = false;
-        this.grid.setColumnFilter(this.cell,values,range);
+        this.setFilter(values,range);
         this.renderList();
     },
 
@@ -2332,7 +2347,7 @@ dojo.declare("gnr.GridColumnFilterPane", null, {
             values = null;
         }
         this.allChecked = values===null && !range;
-        this.grid.setColumnFilter(this.cell,values,range);
+        this.setFilter(values,range);
     },
 
     toggle:function(input){

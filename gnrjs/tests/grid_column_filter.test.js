@@ -254,14 +254,98 @@ test('the same caption on two ids stays two values', () => {
                      [['C1', 'Rossi', 2], ['C2', 'Verdi', 2], ['C3', 'Rossi', 1]]);
 });
 
-test('a virtual store ignores filterField: no icon and no filter', () => {
+test('a virtual store filters on the server: icon shown, no filter in the browser', () => {
     const g = createGrid({virtual: true});
     g.filter('status', ['Paid']);
-    assert.deepEqual(Array.from(g.grid.columnFilterCells()), []);
+    g.grid.cellmap._customer_id_name.filterRange = {from: '2026-03-01', to: null};
     assert.equal(g.grid.columnFilterCb(), null);
-    assert.equal(g.grid.hasColumnFilters(), false);
-    const header = g.gnr.widgets.NewIncludedView.prototype.cellHeaderContent(g.grid.sourceNode, g.grid.cellmap.status);
-    assert.ok(!header.includes('gridColumnFilter'));
+    assert.equal(g.grid.hasColumnFilters(), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(g.grid.columnFilterSpec())), [
+        {key: 'customer_id', values: null, range: {from: '2026-03-01', to: null}, separator: null},
+        {key: 'status', values: ['Paid'], range: null, separator: null}
+    ]);
+    assert.deepEqual(Array.from(g.grid.columnFilterSpec('status'), f => f.key), ['customer_id']);
+    const handler = g.gnr.widgets.NewIncludedView.prototype;
+    assert.ok(handler.cellHeaderContent(g.grid.sourceNode, g.grid.cellmap.status).includes('gridColumnFilter'));
+});
+
+test('a cell computed in the browser has no column to filter on a virtual store', () => {
+    const g = createGrid({virtual: true});
+    const handler = g.gnr.widgets.NewIncludedView.prototype;
+    const computed = filterCell(g.context, {field: 'margin', field_getter: 'margin', filterField: true, calculated: true});
+    computed.filterValues = [10];
+    g.grid.cellmap.margin = computed;
+    assert.ok(!handler.cellHeaderContent(g.grid.sourceNode, computed).includes('gridColumnFilter'));
+    assert.deepEqual(Array.from(g.grid.columnFilterCells()), []);
+    const onField = filterCell(g.context, {field: 'margin', field_getter: 'margin', filterField: 'status', calculated: true});
+    assert.ok(handler.cellHeaderContent(g.grid.sourceNode, onField).includes('gridColumnFilter'));
+    const fixed = createGrid();
+    const fixedHandler = fixed.gnr.widgets.NewIncludedView.prototype;
+    assert.ok(fixedHandler.cellHeaderContent(fixed.grid.sourceNode, computed).includes('gridColumnFilter'));
+});
+
+function virtualStoreGrid() {
+    const g = createGrid({virtual: true});
+    const loads = [];
+    Object.assign(g.store, {linkedGrids: () => [g.grid], loadData: kw => { loads.push(kw); return 'loading'; }});
+    return Object.assign(g, {loads});
+}
+
+test('a filter change asks the frozen selection by its plain name, with the sort of the grid', () => {
+    const g = virtualStoreGrid();
+    g.filter('status', ['Paid']);
+    assert.equal(g.grid.applyColumnFilters(), null);
+    assert.deepEqual(g.loads, []);
+    Object.assign(g.store, {selectionName: 'th_invoice', sortedBy: 'total:d'});
+    assert.equal(g.grid.applyColumnFilters(), 'loading');
+    g.filter('status', null);
+    g.store.sortedBy = null;
+    g.grid.applyColumnFilters();
+    assert.deepEqual(JSON.parse(JSON.stringify(g.loads)), [
+        {selectionName: 'th_invoice', sortedBy: 'total:d',
+         columnFilters: [{key: 'status', values: ['Paid'], range: null, separator: null}]},
+        {selectionName: 'th_invoice', columnFilters: []}
+    ]);
+});
+
+test('a reload carries the active filters, and nothing when there is none', () => {
+    const g = virtualStoreGrid();
+    const reload = {where: 'x'};
+    assert.equal(g.store.columnFilterRunKwargs(reload), reload);
+    assert.equal(g.store.columnFilterRunKwargs(undefined), undefined);
+    g.filter('status', ['Paid']);
+    const kw = g.store.columnFilterRunKwargs(reload);
+    assert.equal(kw.where, 'x');
+    assert.deepEqual(Array.from(kw.columnFilters, f => f.key), ['status']);
+    const cleared = {selectionName: 'th_invoice', columnFilters: []};
+    assert.equal(g.store.columnFilterRunKwargs(cleared), cleared);
+    assert.equal(g.gnr.stores.Selection.prototype.columnFilterRunKwargs(reload), reload);
+});
+
+test('the values of a virtual grid come from the server, captioned as the cell shows them', () => {
+    const g = virtualStoreGrid();
+    g.filter('status', ['Paid']);
+    const asked = [];
+    g.store.columnFilterValues = (kw, cb) => {
+        asked.push(kw);
+        cb([{cf_value: 'C1', cf_caption: 'Rossi', cf_count: 2}, {cf_count: 1}]);
+    };
+    let items;
+    g.grid.loadColumnFilterValues(g.grid.cellmap._customer_id_name, result => { items = result; });
+    assert.deepEqual(Array.from(items, i => [i.value, i.caption, i.count]), [['C1', 'Rossi', 2], [null, null, 1]]);
+    assert.equal(asked[0].field, 'customer_id');
+    assert.equal(asked[0].caption_field, '_customer_id_name');
+    assert.deepEqual(Array.from(asked[0].columnFilters, f => f.key), ['status']);
+    g.grid.loadColumnFilterValues(g.grid.cellmap.status, () => {});
+    assert.equal(asked[1].caption_field, null);
+    assert.deepEqual(Array.from(asked[1].columnFilters), []);
+});
+
+test('a static grid still reads its values from the rows it holds', () => {
+    const g = createGrid();
+    let items;
+    g.grid.loadColumnFilterValues(g.grid.cellmap.status, result => { items = result; });
+    assert.deepEqual(Array.from(items, i => i.value).sort(), ['Overdue', 'Paid', 'Sent']);
 });
 
 function structCell(context, gridAttr, cellAttr) {

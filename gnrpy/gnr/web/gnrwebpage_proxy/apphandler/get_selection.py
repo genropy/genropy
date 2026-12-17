@@ -31,13 +31,45 @@ external queries and the default query executor.
 
 from __future__ import annotations
 
+import datetime
+import os
 import re
 import time
-from typing import Any, Optional, Union
+from decimal import Decimal
+from typing import Any, Callable, Optional, Union
 
 from gnr.core.gnrbag import Bag
 from gnr.core.gnrdecorator import public_method
 from gnr.core.gnrstring import templateReplace, splitAndStrip
+
+COLUMN_FILTER_BASE = '%s_cfbase'
+
+
+def _columnFilterKey(value: Any) -> Any:
+    """Normalise a value so that what the grid sends back compares equal to the row it came from."""
+    if value is None or value == '':
+        return ''
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float, Decimal)):
+        return Decimal(str(value)).normalize()
+    if isinstance(value, datetime.datetime):
+        return value.replace(microsecond=0)
+    if isinstance(value, (list, dict, set)):
+        return str(value)
+    return value
+
+
+def _columnFilterParts(value: Any, separator: Optional[str]) -> list:
+    if not separator or not isinstance(value, str):
+        return [value]
+    return list(dict.fromkeys(part.strip() for part in value.split(separator) if part.strip())) or [None]
+
+
+def _columnFilterDay(value: Any) -> str:
+    if not value:
+        return ''
+    return (value.isoformat() if hasattr(value, 'isoformat') else str(value))[:10]
 
 
 class GetSelectionMixin:
@@ -141,6 +173,7 @@ class GetSelectionMixin:
                      gridVisibleColumns: Optional[str] = None,
                      formulaVariants: Optional[Bag] = None,
                      countOnly: bool = False,
+                     columnFilters: Optional[list] = None,
                      **kwargs: Any) -> tuple[Bag, dict]:
         """Load a selection of records for grid display.
 
@@ -195,6 +228,9 @@ class GetSelectionMixin:
             gridVisibleColumns: Columns visible in the grid.
             formulaVariants: Formula variant specifications.
             countOnly: Return only the count, not the data.
+            columnFilters: Grid column filters, applied to the frozen
+                selection (see :meth:`_freezeGridSelection`). ``None``
+                leaves the frozen selection as it is.
 
         Returns:
             A tuple ``(data_bag, attributes_dict)``.
@@ -209,6 +245,7 @@ class GetSelectionMixin:
         row_start = int(row_start)
         row_count = int(row_count)
         newSelection = True
+        unfilteredRows = None
         if multiStores:
             kwargs['_storename'] = multiStores
         formats = {}
@@ -245,7 +282,12 @@ class GetSelectionMixin:
             else:
                 selectionName = selectionName[1:]
         elif selectionName:
-            selection = self.page.unfreezeSelection(tblobj, selectionName)
+            if columnFilters is None:
+                selection = self.page.unfreezeSelection(tblobj, selectionName)
+            else:
+                selection = self._unfreezeGridBase(tblobj, selectionName)
+                if selection is not None:
+                    unfilteredRows = self._freezeGridSelection(selection, selectionName, columnFilters)[1]
             if selection is not None:
                 if sortedBy and ','.join(selection.sortedBy or []) != sortedBy:
                     selection.sort(sortedBy)
@@ -303,16 +345,18 @@ class GetSelectionMixin:
                     resultAttributes.update(applyresult)
 
             if selectionName:
-                selection.setKey('rowidx')
-                selectionPath = self.page.freezeSelection(selection, selectionName, freezePkeys=True)
+                selectionPath, unfilteredRows = self._freezeGridSelection(selection, selectionName, columnFilters)
                 # a GROUP BY selection has no pkey column: the readers of
                 # last_selection_path need its pkeylist
                 if 'pkey' in selection.allColumns:
                     self.page.userStore().setItem('current.table.%s.last_selection_path' % table.replace('.', '_'),
                                                   selectionPath)
+        if newSelection or columnFilters is not None:
             resultAttributes.update(table=table, method='app.getSelection', selectionName=selectionName,
                                     row_count=row_count,
                                     totalrows=len(selection))
+            if columnFilters:
+                resultAttributes['unfilteredRows'] = unfilteredRows
         generator = selection.output(mode='generator', offset=row_start, limit=row_count, formats=formats)
         _addClassesDict = dict([(k, v['_addClass']) for k, v in list(selection.colAttrs.items()) if '_addClass' in v])
         data = self.gridSelectionData(selection, generator, logicalDeletionField=tblobj.logicalDeletionField,
@@ -350,7 +394,7 @@ class GetSelectionMixin:
             resultAttributes['whereAsPlainText'] = tblobj.whereTranslator.toHtml(tblobj, wherebag)
         # totalrows is written only on the new selection path, so reading it
         # back here raised KeyError on a selection replayed from its pickle
-        resultAttributes['hardQueryLimitOver'] = hardQueryLimit and len(selection) == hardQueryLimit
+        resultAttributes['hardQueryLimitOver'] = hardQueryLimit and (unfilteredRows or len(selection)) == hardQueryLimit
         if self.page.pageStore().getItem('slaveSelections.%s' % selectionName):
             with self.page.pageStore() as store:
                 slaveSelections = store.getItem('slaveSelections.%s' % selectionName)
@@ -641,6 +685,98 @@ class GetSelectionMixin:
             return dict(where=' ( %s ) ' % where,
                         linkedPkeys=linkedPkeys.split(',') if isinstance(linkedPkeys, str) else linkedPkeys)
 
+    def _unfreezeGridBase(self, tblobj: Any, selectionName: str) -> Any:
+        """The whole frozen selection of a grid, whether its column filters hide rows or not."""
+        return (self.page.unfreezeSelection(tblobj, COLUMN_FILTER_BASE % selectionName)
+                or self.page.unfreezeSelection(tblobj, selectionName))
+
+    def _columnFilterMatcher(self, selection: Any, columnFilters: Optional[list]) -> Optional[Callable]:
+        """Row predicate of the grid column filters: OR inside a column, AND across columns."""
+        filters = []
+        for columnFilter in columnFilters or []:
+            key = columnFilter['key']
+            if key not in selection.allColumns or selection.colAttrs.get(key, {}).get('user_forbidden'):
+                raise ValueError('Invalid column filter field %s' % key)
+            values = columnFilter.get('values')
+            period = columnFilter.get('range') or {}
+            filters.append((key, columnFilter.get('separator'), period.get('from'), period.get('to'),
+                            None if values is None else {_columnFilterKey(value) for value in values}))
+        if not filters:
+            return None
+
+        def matcher(row: Any) -> bool:
+            for key, separator, day_from, day_to, keys in filters:
+                value = row[key]
+                if day_from or day_to:
+                    day = _columnFilterDay(value)
+                    if not day or (day_from and day < day_from) or (day_to and day > day_to):
+                        return False
+                if keys is not None and not any(_columnFilterKey(part) in keys
+                                                for part in _columnFilterParts(value, separator)):
+                    return False
+            return True
+        return matcher
+
+    def _freezeGridSelection(self, selection: Any, selectionName: str,
+                             columnFilters: Optional[list] = None) -> tuple[str, int]:
+        """Freeze a grid selection under its name, leaving out the rows its column filters hide.
+
+        Every reader of the frozen selection (paging, sort, sums, export,
+        batch, pkeys) works on the visible rows. While a filter is on, the
+        whole selection is kept as ``<selectionName>_cfbase``: the next
+        filter starts from there, with no query.
+
+        Returns:
+            The frozen path and the number of rows before filtering.
+        """
+        basePath = self.page.pageLocalDocument(COLUMN_FILTER_BASE % selectionName)
+        # setKey also loads the rows, which freeze would otherwise read from the path it is writing
+        selection.setKey('rowidx')
+        unfilteredRows = len(selection)
+        matcher = self._columnFilterMatcher(selection, columnFilters)
+        if matcher:
+            if selection.freezepath != basePath:
+                selection.freeze(basePath, autocreate=True, freezePkeys=True)
+            selection.remove(lambda row: not matcher(row))
+            selection.setKey('rowidx')
+        else:
+            for suffix in ('.pik', '_data.pik', '_pkeys.pik'):
+                if os.path.exists(basePath + suffix):
+                    os.remove(basePath + suffix)
+        return self.page.freezeSelection(selection, selectionName, freezePkeys=True), unfilteredRows
+
+    @public_method
+    def columnFilterValues(self, table: Optional[str] = None, selectionName: Optional[str] = None,
+                           field: Optional[str] = None, caption_field: Optional[str] = None,
+                           separator: Optional[str] = None, columnFilters: Optional[list] = None,
+                           **kwargs: Any) -> Bag:
+        """Distinct values of one column of a frozen grid selection, for the column filter.
+
+        Each node carries ``cf_value``, ``cf_caption`` and ``cf_count``, the
+        rows holding that value among those the filters of the other
+        columns (*columnFilters*) leave visible.
+        """
+        result = Bag()
+        selection = self._unfreezeGridBase(table, selectionName)
+        if selection is None:
+            return result
+        columnFilters = list(columnFilters or [])
+        matcher = self._columnFilterMatcher(selection, columnFilters + [dict(key=k) for k in (field, caption_field) if k])
+        items: dict = {}
+        for row in selection.data:
+            matches = matcher(row)
+            for value in _columnFilterParts(row[field], separator):
+                key = _columnFilterKey(value)
+                if key not in items:
+                    items[key] = dict(cf_value=None if key == '' else value, cf_count=0,
+                                      cf_caption=row[caption_field] if caption_field else None)
+                if matches:
+                    items[key]['cf_count'] += 1
+        for j, item in enumerate(items.values()):
+            # addItem: setItem looks the label up among the nodes, quadratic on a column of distinct values
+            result.addItem('r_%i' % j, None, **item)
+        return result
+
     def _default_getSelection(self, tblobj: Any = None, table: Optional[str] = None,
                               distinct: Optional[bool] = None,
                               columns: Optional[str] = None,
@@ -772,7 +908,8 @@ class GetSelectionMixin:
             self._joinConditionsFromContext(query, sqlContextName)
         selection = query.selection(sortedBy=sortedBy, _aggregateRows=_aggregateRows)
         if queryMode in ('U', 'I', 'D'):
-            _qmpkeys = set(self.page.freezedPkeys(tblobj, selectionName))
+            _qmpkeys = set(self.page.freezedPkeys(tblobj, COLUMN_FILTER_BASE % selectionName)
+                           or self.page.freezedPkeys(tblobj, selectionName))
             currentpkeys = set(selection.output('pkeylist'))
             if queryMode == 'U':
                 rpkeys = _qmpkeys.union(currentpkeys)

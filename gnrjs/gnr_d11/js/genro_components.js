@@ -8278,7 +8278,7 @@ dojo.declare("gnr.stores.Selection",gnr.stores.AttributesBagRows,{
             });
         };
         this.onLoading();
-        var result = this.runQuery(cb,runKwargs);
+        var result = this.runQuery(cb,this.columnFilterRunKwargs(runKwargs));
         if(result instanceof dojo.Deferred){
             this._inflightLoad = result;
             result.addErrback(function(err){
@@ -8287,6 +8287,10 @@ dojo.declare("gnr.stores.Selection",gnr.stores.AttributesBagRows,{
             });
         }
         return result;
+    },
+
+    columnFilterRunKwargs:function(runKwargs){
+        return runKwargs;
     },
 
     cleanColumns:function(cols){
@@ -8639,6 +8643,53 @@ dojo.declare("gnr.stores.VirtualSelection",gnr.stores.Selection,{
         //and does not work with paged store
         return;
     },
+
+    columnFilterSpec:function(){
+        var result = [];
+        this.linkedGrids().forEach(function(grid){
+            if(grid.columnFilterSpec){
+                result = result.concat(grid.columnFilterSpec());
+            }
+        });
+        return result;
+    },
+
+    columnFilterRunKwargs:function(runKwargs){
+        if(runKwargs && 'columnFilters' in runKwargs){
+            return runKwargs;
+        }
+        var columnFilters = this.columnFilterSpec();
+        return columnFilters.length? objectUpdate({columnFilters:columnFilters},runKwargs):runKwargs;
+    },
+
+    applyColumnFilters:function(){
+        if(!this.selectionName){
+            return this.loadingData? this.loadData():null;
+        }
+        // asked by its plain name, the frozen selection is filtered as it is: no query runs
+        var kw = {selectionName:this.selectionName,columnFilters:this.columnFilterSpec()};
+        if(this.sortedBy){
+            kw.sortedBy = this.sortedBy;
+        }
+        return this.loadData(kw);
+    },
+
+    columnFilterValues:function(kw,cb){
+        var selectionKw = this.getData().getParentNode().attr;
+        genro.rpc.remoteCall('app.columnFilterValues',
+                             objectUpdate({table:selectionKw.table,selectionName:selectionKw.selectionName},kw),
+                             null,null,null,function(result){
+            var data = result && result.getValue? result.getValue():result;
+            var rows = [];
+            if(data instanceof gnr.GnrBag){
+                data.forEach(function(n){
+                    rows.push(n.attr);
+                },'static');
+            }
+            cb(rows);
+            return result;
+        });
+    },
     len:function(filtered){
         if(filtered && this._filtered){
             return this._filtered.length;
@@ -8653,7 +8704,7 @@ dojo.declare("gnr.stores.VirtualSelection",gnr.stores.Selection,{
         }
         var len = dataNode.attr['totalrows'] || 0;
         if(!filtered){
-            len = dataNode.attr['totalRowCount']||len;
+            len = dataNode.attr['totalRowCount']||dataNode.attr['unfilteredRows']||len;
         }
         return len;
     },

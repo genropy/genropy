@@ -3,6 +3,7 @@
 # Created by Francesco Porcari on 2011-03-31.
 # Copyright (c) 2011 Softwell. All rights reserved.
 
+from gnr.core.gnrdecorator import public_method
 from gnr.web.gnrbaseclasses import BaseComponent
 
 class TestComunePiuBello(BaseComponent):
@@ -157,3 +158,16 @@ class ViewColumnFilter(BaseComponent):
 
     def th_order(self):
         return 'denominazione'
+
+
+class ViewColumnFilterMany(ViewColumnFilter):
+    """glbl.comune five times over, about 40000 rows: the column filter on a large frozen selection."""
+
+    @public_method
+    def th_applymethod(self, selection):
+        columns = selection.allColumns
+        rows = [dict(zip(columns, row)) for row in selection.data]
+        for copy in range(2, 6):
+            for row in rows:
+                selection.append(dict(row, pkey='%s_%i' % (row['pkey'], copy),
+                                      denominazione='%s (%i)' % (row['denominazione'], copy)))

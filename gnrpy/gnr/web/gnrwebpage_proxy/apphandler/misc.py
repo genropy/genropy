@@ -644,7 +644,7 @@ class MiscMixin:
         Returns:
             ``True`` if the selection should be refreshed.
         """
-        selection = self.page.unfreezeSelection(dbtable=table, name=selectionName)
+        selection = self._unfreezeGridBase(table, selectionName)
         if selection is None:
             return False
         eventdict = {}

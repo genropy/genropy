@@ -1957,7 +1957,7 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
     cellHeaderContent:function(sourceNode,cell){
         var content = cell.original_name || '&nbsp;';
         var classes = 'cellHeaderContent';
-        if(cell.filterField && this.columnFilterSupport && this.columnFilterAllowed(sourceNode)){
+        if(cell.filterField && this.columnFilterSupport && this.columnFilterAllowed(sourceNode,cell)){
             classes += ' withColumnFilter';
             var active = gnr.columnFilterActive(cell);
             content += '<span class="gridColumnFilter'+(active?' gridColumnFilterActive':'')+'" title="'+_T('Filter')+'">'+
@@ -1966,9 +1966,14 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
         return '<div '+ ((sourceNode.attr.draggable_column)?'draggable="true"' :'' )+ ' class="'+classes+'" >'+content+'</div>';
     },
 
-    columnFilterAllowed:function(sourceNode){
+    columnFilterOnServer:function(sourceNode){
         var storeNode = sourceNode.attr.store? genro.nodeById(sourceNode.attr.store+'_store'):null;
-        return !(storeNode && storeNode.store instanceof gnr.stores.VirtualSelection);
+        return !!(storeNode && storeNode.store instanceof gnr.stores.VirtualSelection);
+    },
+
+    columnFilterAllowed:function(sourceNode,cell){
+        // a virtual store is filtered on the server, where a cell computed in the browser has no column
+        return !(cell.filterField===true && (cell.calculated || cell.rowTemplate) && this.columnFilterOnServer(sourceNode));
     },
 
     columnFilterRowKey:function(cell){
@@ -3123,7 +3128,7 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
         this.sortStore();
         this.sourceNode.publish('onNewDatastore');
         this.updateRowCount('*');
-        if((this.filterManager && this.filterManager.hasActiveFilter()) || (this.hasColumnFilters && this.hasColumnFilters())){
+        if((this.filterManager && this.filterManager.hasActiveFilter()) || (this.hasColumnFilters && this.hasColumnFilters() && !this.isServerColumnFilter())){
             this.applyFilter();
         }
         this.restoreSelectedRows();
@@ -4717,11 +4722,22 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
     columnFilterSupport:true,
 
     mixin_columnFilterCells:function(skipField){
-        if(!this.gnr.columnFilterAllowed(this.sourceNode)){
-            return [];
-        }
+        var sourceNode = this.sourceNode;
+        var handler = this.gnr;
         return objectValues(this.cellmap).filter(function(cell){
-            return cell.filterField && cell.field!=skipField && gnr.columnFilterActive(cell);
+            return cell.filterField && cell.field!=skipField && gnr.columnFilterActive(cell) &&
+                   handler.columnFilterAllowed(sourceNode,cell);
+        });
+    },
+
+    mixin_isServerColumnFilter:function(){
+        return this.collectionStore() instanceof gnr.stores.VirtualSelection;
+    },
+
+    mixin_columnFilterSpec:function(skipField){
+        return this.columnFilterCells(skipField).map(function(cell){
+            return {key:cell.filterField_key,values:cell.filterValues || null,range:cell.filterRange || null,
+                    separator:cell.filterField_aggr || null};
         });
     },
 
@@ -4739,6 +4755,9 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
     },
 
     mixin_columnFilterCb:function(skipField){
+        if(this.isServerColumnFilter()){
+            return null;
+        }
         var filters = this.columnFilterCells(skipField).map(function(cell){
             return {key:cell.filterField_key,range:cell.filterRange,separator:cell.filterField_aggr,
                     keys:cell.filterValues? new Set(cell.filterValues.map(gnr.columnFilterKey)):null};
@@ -4777,7 +4796,7 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
             cellNode.updAttributes({filterValues:cell.filterValues,filterRange:cell.filterRange},false);
         }
         this.refreshColumnFilterHeaders();
-        this.applyColumnFilters();
+        return this.applyColumnFilters();
     },
 
     mixin_refreshColumnFilterHeaders:function(){
@@ -4804,6 +4823,9 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
     mixin_applyColumnFilters:function(){
         this._columnFilterSignature = this.columnFilterSignature();
         var store = this.collectionStore();
+        if(store && this.isServerColumnFilter()){
+            return store.applyColumnFilters();
+        }
         if(store && store.getData()){
             this.applyFilter(true);
         }
@@ -4846,6 +4868,24 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
             });
         });
         return result;
+    },
+
+    mixin_loadColumnFilterValues:function(cell,cb){
+        if(!this.isServerColumnFilter()){
+            return cb(this.columnFilterValues(cell));
+        }
+        var that = this;
+        var captionFromValue = cell._filterCaptionFromValue || cell.filterField_aggr || cell.field_getter==cell.filterField_key;
+        this.collectionStore().columnFilterValues({field:cell.filterField_key,separator:cell.filterField_aggr,
+                                                   caption_field:captionFromValue? null:cell.field_getter,
+                                                   columnFilters:this.columnFilterSpec(cell.field)},function(rows){
+            cb(rows.map(function(row){
+                var value = row.cf_value===undefined? null:row.cf_value;
+                var captionRow = {};
+                captionRow[cell.field_getter] = row.cf_caption;
+                return {value:value,count:row.cf_count || 0,caption:that.columnFilterCaption(cell,captionRow,value)};
+            }));
+        });
     },
 
     mixin_openColumnFilter:function(cell,anchor){
@@ -5513,7 +5553,10 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
             kwargs['selectionName'] = store.selectionName;
             kwargs['selectedRowidx'] = allRows?[]:this.getSelectedRowidx();
             if(allRows){
-                kwargs.limit = 0;
+                // limit 0 runs the query again, which would bring back the rows the column filters hide
+                if(!this.hasColumnFilters()){
+                    kwargs.limit = 0;
+                }
                 kwargs.sortBy = store.sortedBy;
             }
         }else if(groupedRows && groupedRows.length){

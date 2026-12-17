@@ -6,8 +6,13 @@ A cell with filterField gets a filter icon in its header. The icon opens the
 list of the values the column holds, each with its count; checking values
 filters the grid. filterField=True filters on the cell's own field, a field
 name filters on that related field and shows the cell's text. Clicking the
-column title still sorts. The filter runs in the browser, so a grid on a
-virtual store ignores filterField and shows no icon.
+column title still sorts.
+
+A static grid filters in the browser the rows it holds. A grid on a virtual
+store filters on the server the selection it pages: values, counts and
+visible rows come from the frozen selection, with no query, so the filter
+reaches the rows the query loaded and a cell computed in the browser gets no
+icon.
 
 filterFieldDefault on the grid (grid_filterFieldDefault in the th options)
 turns filterField on for every cell that shows a plain field, columns added
@@ -45,7 +50,7 @@ class GnrCustomWebPage(object):
                                                           view_store_onStart=True)
 
     def test_1_virtual(self, pane):
-        """Virtual store on glbl.comune: filterField is ignored, no filter icon"""
+        """Virtual store on glbl.comune: values, counts and filters on the selection frozen on the server"""
         bc = pane.borderContainer(height='450px')
         bc.contentPane(region='center').plainTableHandler(table='glbl.comune', datapath='.comune',
                                                           viewResource='ViewColumnFilter',
@@ -114,3 +119,11 @@ class GnrCustomWebPage(object):
         grid.column('group', name='Group', width='8em', filterField=True)
         grid.column('status', name='Status', width='8em', filterField=True,
                     values='A:Open,O:On hold,S:Shipped')
+
+    def test_6_virtual_many(self, pane):
+        """Virtual store with about 40000 rows (glbl.comune five times over): the filter on a large frozen selection"""
+        bc = pane.borderContainer(height='450px')
+        bc.contentPane(region='center').plainTableHandler(table='glbl.comune', datapath='.comune_many',
+                                                          viewResource='ViewColumnFilterMany',
+                                                          virtualStore=True,
+                                                          view_store_onStart=True)
