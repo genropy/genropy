@@ -1277,6 +1277,12 @@ dojo.declare("gnr.GnrFrmHandler", null, {
             }
             if(node){
                 node.focus();
+                // dijit.Dialog focuses, 50ms after show, the first item found then: a footer button, maybe hidden by now
+                var dialogNode = node.closest && node.closest('.dijitDialog');
+                var dialog = dialogNode && dijit.byNode(dialogNode);
+                if(dialog){
+                    dialog._firstFocusItem = node;
+                }
             }
         }
     },
