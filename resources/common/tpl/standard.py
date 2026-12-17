@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Python equivalent of ``standard.tpl`` for GenroPy rootPage.
 
-Activated via ``<experimental><page no_mako="True"/></experimental>`` in
-instanceconfig.xml. The Mako file
+On by default; ``<experimental><page no_mako="False"/></experimental>`` in
+instanceconfig.xml switches back to Mako. The Mako file
 ``gnrjs/gnr_d{11,20}/tpl/standard.tpl`` remains as fallback.
 """
 

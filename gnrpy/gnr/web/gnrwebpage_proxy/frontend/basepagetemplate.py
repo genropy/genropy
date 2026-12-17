@@ -5,8 +5,8 @@ A ``PageTemplate`` is a Python class that produces the HTML of a GenroPy
 rootPage using :class:`GnrHtmlSrc` and ``toXml``, replacing the Mako
 ``.tpl`` rendering path.
 
-Activation is opt-in via ``<experimental><page no_mako="True"/></experimental>``
-in instanceconfig.xml.
+On by default; ``<experimental><page no_mako="False"/></experimental>`` in
+instanceconfig.xml switches back to Mako.
 """
 
 from gnr.core.gnrhtml import GnrHtmlSrc
