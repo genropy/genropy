@@ -251,8 +251,6 @@ class GnrWsgiWebApp(GnrApp):
         :param page: TODO"""
         if user:
             page = page or self.site.currentPage
-            if page and page.connectionStore().getItem('external_verified_user') == user:
-                authenticate = False
             authmethods = self.config['authentication']
             if user=='gnrtoken':
                 user = self.db.table('sys.external_token').authenticatedUser(password)
