@@ -145,7 +145,8 @@ class AttachGalleryView(AttachManagerViewBase):
             url = row['fileurl']
             if not url:
                 return dict(gallerycell="<div class='gallerybox_caption'>%s</div>" %row['description'])
-            n,ext = os.path.splitext(url)
+            # an endpoint url ends with get/filepath?source_ext=..: the extension is the file's
+            n,ext = os.path.splitext(row['filepath'] or url)
             if ext not in IMAGES_EXT:
                 url = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 80'%3E%3Crect x='8' y='4' width='48' height='72' rx='4' fill='none' stroke='%23ccc' stroke-width='2'/%3E%3Cpath d='M20 24h24M20 34h24M20 44h16' stroke='%23ddd' stroke-width='2' stroke-linecap='round'/%3E%3Ctext x='32' y='66' text-anchor='middle' font-size='8' fill='%23bbb' font-family='sans-serif'%3E{ext}%3C/text%3E%3C/svg%3E".format(ext=ext.replace('.','').upper())
             return dict(gallerycell='<div class="gallerybox"" ><div class="gallerybox_caption" >%s</div><img style="height:90px;max-width:100%%;" border=0 draggable="false" src="%s" /></div>' % (row['description'],url))
@@ -708,8 +709,20 @@ class AttachManager(BaseComponent):
         wrapper = pane.div(datapath=datapath,nodeId=nodeId,_class='atc_chips',
                            dropTarget=True,dropTypes='Files',
                            onDrop="genro.nodeById('%s').attr.onDrop(dropInfo,files);" %uploaderId,
+                           **({} if parentForm else {'parentForm':False}),
                            **kwargs)
         self.subscribeTable(table,True)
+        # the upload chip leads, so it stays in sight however many attachments follow
+        wrapper.dropUploader(label=addLabel or '!!Attach',openOnClick=True,
+                             ask=ask,
+                             onUploadingMethod=self.onUploadingAttachment,
+                             onUploadedMethod=self.onUploadedAttachment,
+                             rpc_maintable_id=maintable_id.replace('^','=') if maintable_id else '=#FORM.pkey',
+                             rpc_attachment_table=table,
+                             onResult="this.fireEvent('.reload',true);%s" %(uploader_kwargs.pop('onResult',None) or ''),
+                             _class='atc_chips_add',nodeId=uploaderId,
+                             **{f'rpc_{k}':v for k,v in default_kwargs.items()},
+                             **uploader_kwargs)
         mb = wrapper.multibutton(value='^.clicked',sticky=False,caption='atc_chip_caption',
                                  deleteAction="""if(this.form && this.form.isDisabled()){
                                                      return;
@@ -722,16 +735,6 @@ class AttachManager(BaseComponent):
                  _else='this.store.clear();',_reloader='^.reload',
                  liveUpdateUnattended=True,**store_kwargs)
         wrapper.div(emptyMessage or '!!No attachments',_class='atc_chips_message')
-        wrapper.dropUploader(label=addLabel or '!!Attach',openOnClick=True,
-                             ask=ask,
-                             onUploadingMethod=self.onUploadingAttachment,
-                             onUploadedMethod=self.onUploadedAttachment,
-                             rpc_maintable_id=maintable_id.replace('^','=') if maintable_id else '=#FORM.pkey',
-                             rpc_attachment_table=table,
-                             onResult="this.fireEvent('.reload',true);%s" %(uploader_kwargs.pop('onResult',None) or ''),
-                             _class='atc_chips_add',nodeId=uploaderId,
-                             **{f'rpc_{k}':v for k,v in default_kwargs.items()},
-                             **uploader_kwargs)
         formId = '%s_form' %nodeId
         wrapper.thFormHandler(table=table,formId=formId,datapath='.preview',
                               formResource='gnrcomponents/attachmanager/attachmanager:FormChips',
@@ -755,8 +758,9 @@ class AttachManager(BaseComponent):
         wrapper.dataController("genro.dom.setClass(chips,'atc_chips_isempty',!(store && store.len()));",
                                store='^.store',chips=wrapper.js_domNode)
         if parentForm:
-            wrapper.dataController("genro.dom.setClass(chips,'atc_chips_locked',locked);",
-                                   locked='^#FORM.controller.locked',chips=wrapper.js_domNode)
+            wrapper.dataController("genro.dom.setClass(chips,'atc_chips_locked',this.form?this.form.isDisabled():false);",
+                                   locked='^#FORM.controller.locked',status='^#FORM.controller.status',
+                                   chips=wrapper.js_domNode)
         return wrapper
 
     @public_method

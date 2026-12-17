@@ -428,7 +428,7 @@
 		</locked_record>
 		<lookup_page path="webpages/lookup_page.py" ext="py">
 			<en_select_a_table_from_the_popup_menu fr="Sélectionnez une table dans le menu contextuel" de="Wählen Sie eine Tabelle aus dem Kontextmenü" en="Select a table from the popup menu" it="Selezionare una tabella dal menu a comparsa" base="Select a table from the popup menu"/>
-				<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"/>
+				<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"/>
 				<en_cancel base="Cancel" de="Stornieren" en="Cancel" fr="Annuler" it="Annulla"/>
 				<en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"/>
 		</lookup_page>
@@ -437,7 +437,7 @@
 				<en_package fr="Paquet" de="Paket" en="Package" it="Pacchetto" base="Package"/>
 				<en_tables fr="Tableaux" de="Tische" en="Tables" it="Tabelle" base="Tables"/>
 				<en_select_a_table_from_the_popup_menu fr="Sélectionnez une table dans le menu contextuel" de="Wählen Sie eine Tabelle aus dem Kontextmenü" en="Select a table from the popup menu" it="Selezionare una tabella dal menu a comparsa" base="Select a table from the popup menu"/>
-				<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"/>
+				<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"/>
 				<en_cancel base="Cancel" de="Stornieren" en="Cancel" fr="Annuler" it="Annulla"/>
 				<en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"/>
 		</lookuptables>

@@ -845,18 +845,31 @@ genropatches.comboBox = function() {
                 clearTimeout(this.searchTimer);
             }
             if(doSearch){
-                // need to wait a tad before start search so that the event
-                // bubbles through DOM and we have value visible
-                setTimeout(dojo.hitch(this, "_startSearchFromInput"),1);
+                this._deferSearchFromInput();
             }
         }
         dijit_form_ComboBoxMixin_onKeyPress.nom='_onKeyPress';
+        // the short wait lets the keystroke's text reach the field; keydown and the
+        // input event of the same keystroke share the timer, so one change gives one search
+        var dijit_form_ComboBoxMixin_deferSearchFromInput = function(){
+            clearTimeout(this._inputSearchTimer);
+            this._inputSearchTimer = setTimeout(dojo.hitch(this, "_startSearchFromInput"),1);
+        };
+        var dijit_form_ComboBoxMixin_startSearch = dijit.form.ComboBoxMixin.prototype._startSearch;
+        var dijit_form_ComboBoxMixin_startSearch_cancelPending = function(key){
+            clearTimeout(this.searchTimer);
+            return dijit_form_ComboBoxMixin_startSearch.call(this, key);
+        };
         dijit.form.ComboBoxMixin.prototype.templateString = "<div class=\"dijit dijitReset dijitInlineTable dijitLeft\"\n\tid=\"widget_${id}\"\n\tdojoAttachEvent=\"onmouseenter:_onMouse,onmouseleave:_onMouse,onmousedown:_onMouse\" dojoAttachPoint=\"comboNode\" waiRole=\"combobox\" tabIndex=\"-1\"\n\t><div style=\"overflow:hidden;\"\n\t\t><div class='dijitReset dijitRight dijitButtonNode dijitArrowButton dijitDownArrowButton'\n\t\t\tdojoAttachPoint=\"downArrowNode\" waiRole=\"presentation\"\n\t\t\tdojoAttachEvent=\"onmousedown:_onArrowMouseDown,onmouseup:_onMouse,onmouseenter:_onMouse,onmouseleave:_onMouse\"\n\t\t\t><div class=\"dijitArrowButtonInner\">&thinsp;</div\n\t\t\t><div class=\"dijitArrowButtonChar\">&#9660;</div\n\t\t></div\n\t\t><div class=\"dijitReset dijitValidationIcon\"><br></div\n\t\t><div class=\"dijitReset dijitValidationIconText\">&Chi;</div\n\t\t><div class=\"dijitReset dijitInputField\"\n\t\t\t><input type=\"text\" autocomplete=\"off\" name=\"${name}\" class='dijitReset'\n\t\t\tdojoAttachEvent=\"onkeydown:_onKeyPress, onfocus:_update, compositionend,onkeyup\"\n\t\t\tdojoAttachPoint=\"textbox,focusNode\" waiRole=\"textbox\" waiState=\"haspopup-true,autocomplete-list\"\n\t\t/></div\n\t></div\n></div>\n"
         if(genro.isMobile){
             dijit.form.ComboBoxMixin.prototype.templateString = "<div class=\"dijit dijitReset dijitInlineTable dijitLeft\"\n\tid=\"widget_${id}\"\n\tdojoAttachEvent=\"onmouseenter:_onMouse,onmouseleave:_onMouse,onmousedown:_onMouse\" dojoAttachPoint=\"comboNode\" waiRole=\"combobox\" tabIndex=\"-1\"\n\t><div style=\"overflow:hidden;\"\n\t\t><div class='dijitReset dijitRight dijitButtonNode dijitArrowButton dijitDownArrowButton'\n\t\t\tdojoAttachPoint=\"downArrowNode\" waiRole=\"presentation\"\n\t\t\tdojoAttachEvent=\"onmousedown:_onArrowMouseDown,onmouseup:_onMouse,onmouseenter:_onMouse,onmouseleave:_onMouse\"\n\t\t\t><div class=\"dijitArrowButtonInner\">&thinsp;</div\n\t\t\t><div class=\"dijitArrowButtonChar\">&#9660;</div\n\t\t></div\n\t\t><div class=\"dijitReset dijitValidationIcon\"><br></div\n\t\t><div class=\"dijitReset dijitValidationIconText\">&Chi;</div\n\t\t><div class=\"dijitReset dijitInputField\"\n\t\t\t><input type=\"text\" autocomplete=\"off\" name=\"${name}\" class='dijitReset'\n\t\t\tdojoAttachEvent=\"input:_onKeyPress, onfocus:_update, compositionend,onkeyup\"\n\t\t\tdojoAttachPoint=\"textbox,focusNode\" waiRole=\"textbox\" waiState=\"haspopup-true,autocomplete-list\"\n\t\t/></div\n\t></div\n></div>\n"
         }
         dijit.form.ComboBoxMixin.prototype._onKeyPress = dijit_form_ComboBoxMixin_onKeyPress;
         dijit.form.ComboBox.prototype._onKeyPress = dijit_form_ComboBoxMixin_onKeyPress;
+        dijit.form.ComboBoxMixin.prototype._deferSearchFromInput = dijit_form_ComboBoxMixin_deferSearchFromInput;
+        dijit.form.ComboBox.prototype._deferSearchFromInput = dijit_form_ComboBoxMixin_deferSearchFromInput;
+        dijit.form.ComboBoxMixin.prototype._startSearch = dijit_form_ComboBoxMixin_startSearch_cancelPending;
+        dijit.form.ComboBox.prototype._startSearch = dijit_form_ComboBoxMixin_startSearch_cancelPending;
 };
 genropatches.borderContainer = function() {
     dojo.require("dijit.layout.BorderContainer");

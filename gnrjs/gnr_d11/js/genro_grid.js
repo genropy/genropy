@@ -951,9 +951,20 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
             genro.pluginCommand(kw);
         });
         sourceNode.subscribe('updatedSelectedRow',function(){
-            var selectedIndex = this.widget.selection.selectedIndex;
-            this.widget.sourceNode.setAttributeInDatasource('selectedId', this.widget.rowIdByIndex(selectedIndex), 
-                                                                null, this.widget.rowByIndex(selectedIndex));
+            if (!this.attr.selectedId) {
+                return;
+            }
+            var widget = this.widget;
+            // grids publish either the first selected row or the last clicked one: republish the row already published
+            var publishedId = genro._data.getItem(this.attrDatapath('selectedId'));
+            var selectedIndex = widget.selection.getSelected().filter(function(idx){
+                return widget.rowIdByIndex(idx) === publishedId;
+            })[0];
+            if (selectedIndex === undefined) {
+                selectedIndex = widget.selection.selectedIndex;
+            }
+            widget.sourceNode.setAttributeInDatasource('selectedId', widget.rowIdByIndex(selectedIndex),
+                                                       null, widget.rowByIndex(selectedIndex));
         });
         sourceNode.subscribe('configuratorPalette',function(){
             this.widget.configuratorPalette();
@@ -1623,7 +1634,16 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
                             selNodes, {'count':selNodes?selNodes.len():0});
         }
         if(this.sourceNode.attr.selectedId) {
-            this.sourceNode.setAttributeInDatasource('selectedId', selectedId, null, row);
+            // a selected set that changes around the same selectedId must fire, the same set republished must not;
+            // a row without identity yet (a page still loading) cannot tell a real change, so it forces nothing
+            var selectionChanged = false;
+            if (selectedPkeys.every(function(pkey){return pkey != null;})) {
+                var selectionKey = JSON.stringify(selectedPkeys.slice().sort());
+                selectionChanged = this._publishedSelectionKey !== undefined
+                                    && this._publishedSelectionKey !== selectionKey;
+                this._publishedSelectionKey = selectionKey;
+            }
+            this.sourceNode.setAttributeInDatasource('selectedId', selectedId, null, row, selectionChanged);
         }
         if(this.sourceNode.attr.selectedRowData){
             var rowDataBag = new gnr.GnrBag(row);

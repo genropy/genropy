@@ -1454,6 +1454,15 @@ dojo.declare("gnr.widgets.video", gnr.widgets.baseHtml, {
 
 });
 dojo.declare("gnr.widgets.baseExternalWidget", gnr.widgets.baseHtml, {
+    _creating:function(attributes, sourceNode) {
+        // validate_* stay in sourceNode.attr, where the validator reads them,
+        // and never reach the dom node as attributes
+        var validations = objectExtract(attributes, 'validate_*');
+        if (objectNotEmpty(validations)) {
+            sourceNode.setValidations();
+        }
+        return this.inherited(arguments);
+    },
     setExternalWidget:function(sourceNode,externalWidget){
         sourceNode.externalWidget = externalWidget;
         sourceNode.externalWidget.gnr = this;
@@ -1463,6 +1472,12 @@ dojo.declare("gnr.widgets.baseExternalWidget", gnr.widgets.baseHtml, {
             }
         }
         externalWidget.sourceNode = sourceNode;
+        // the library loads asynchronously: a record loaded before the editor existed
+        // was never validated, so the pending check of the load runs now
+        var formHandler = sourceNode.hasValidations() ? sourceNode.getFormHandler() : null;
+        if (formHandler) {
+            formHandler.resolvePendingValidation(sourceNode);
+        }
     }
 });
 
@@ -1509,15 +1524,22 @@ dojo.declare("gnr.widgets.baseDojo", gnr.widgets.baseHtml, {
         var validateresult;
         valueAttr = objectUpdate(objectUpdate({}, datanode.attr), valueAttr);
         if(typeof(value)=='string' && sourceNode._shortcutsDict){
-            value = value.replace(/\b(\w)+\b/gim, function(m){
+            var expanded = value.replace(/\b(\w)+\b/gim, function(m){
                 if(m){
                     return sourceNode._shortcutsDict[m] || m;
                 }
                 return m;
                 
             });
-            if(sourceNode.widget){
-                sourceNode.widget.setValue(value)
+            // the nested change fired by setValue would write the node first, and the write
+            // below, made with the attributes read before it, would drop its _loadedValue
+            if(expanded!==value){
+                value = expanded;
+                if(sourceNode.widget){
+                    sourceNode._modifying = true;
+                    sourceNode.widget.setValue(value);
+                    sourceNode._modifying = false;
+                }
             }
         }
         if (sourceNode.hasValidations()) {
@@ -5182,6 +5204,7 @@ dojo.declare("gnr.widgets.BaseCombo", gnr.widgets.baseDojo, {
         dojo.addClass(widget.domNode.childNodes[0], tag);
         this.connectFocus(widget);
         this.connectPaste(widget);
+        this.connectInput(widget);
         this.connectForUpdate(widget, sourceNode);
     },
     mixin_onSpeechEnd:function(){
@@ -5236,6 +5259,15 @@ dojo.declare("gnr.widgets.BaseCombo", gnr.widgets.baseDojo, {
             navigator.clipboard.read().then(function(){
                 widget._startSearchFromInput();
             });
+        });
+    },
+
+    // text inserted without key events: dictation, autocorrect, suggestions, long-press accents
+    connectInput:function(widget){
+        dojo.connect(widget.focusNode,'input',function(evt){
+            if(!evt.isComposing){
+                widget._deferSearchFromInput();
+            }
         });
     },
 
@@ -5801,6 +5833,7 @@ dojo.declare("gnr.widgets.DynamicBaseCombo", gnr.widgets.BaseCombo, {
         dojo.addClass(widget.domNode.childNodes[0], tag);
         this.connectFocus(widget, savedAttrs, sourceNode);
         this.connectPaste(widget);
+        this.connectInput(widget);
         if(savedAttrs.connectedArrowMenu && widget.downArrowNode){
             var connectedMenu = savedAttrs.connectedArrowMenu; 
             genro.src.onBuiltCall(function(){

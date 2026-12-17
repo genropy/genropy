@@ -201,6 +201,22 @@ class TestGnrLocalization(BaseGnrAppTest):
             assert r['status'] == 'OK', txt
             assert r['translation'] == translation
 
+    def test_field_error_fallbacks_are_localized(self):
+        """
+        The messages of a failed field validation (gnrdomsource.js
+        _errorFallbacks) name each invalid field in tooltips, in the save
+        message and in the wizard step message.
+        """
+        source = (REPO.parent / 'gnrjs' / 'gnr_d11' / 'js' / 'gnrdomsource.js').read_text()
+        block = re.search(r'_errorFallbacks:\s*\{(.*?)\}', source, re.S).group(1)
+        fallbacks = set(re.findall(r"'(!![^']+)'", block))
+        assert '!!Required field' in fallbacks
+        al = gl.AppLocalizer(self.app)
+        for txt in fallbacks:
+            r = al.getTranslation(txt, 'it')
+            assert r['status'] == 'OK', txt
+        assert al.getTranslation('!!Required field', 'it')['translation'] == 'Campo obbligatorio'
+
     def test_marker_inside_T_is_collected_under_the_runtime_key(self):
         """
         ``_T('!!Toggle')`` and a bare ``'!!Toggle'`` must land on the same

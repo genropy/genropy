@@ -324,13 +324,14 @@ class GroupletHandler(BaseComponent):
     def gr_groupletChoice(self, pane, field=None, table=None, columns=None, where=None,
                           order_by=None, rows=None, value_column='pkey', glyph=None,
                           title=None, note=None, caption_field=None, groups=None,
-                          autoNext=True, validate_notnull=True, **kwargs):
+                          autoNext=True, validate_notnull=True, lbl=None, **kwargs):
         """Tiles that set `field` to one value of `rows` (or of a query on `table`,
         kwargs are its parameters). glyph, title and note: a column, a $template
         or a callable(row). groups: dicts of caption, condition(row), _class and
         tint (a CSS colour washed over the tiles' background).
         In a wizard step a click also advances it (autoNext). validate_notnull
-        False leaves the choice optional."""
+        False leaves the choice optional; lbl names the field in the message
+        of a step left without a choice."""
         if rows is None:
             rows = self.db.table(table).query(columns=columns or '*', where=where,
                                               order_by=order_by, **kwargs).fetch()
@@ -370,7 +371,8 @@ class GroupletHandler(BaseComponent):
                     text.div(render(note, row), _class='grouplet_choice_note')
         # without the attribute a grouplet's __info__ mandatory can still require it
         notnull_kw = dict(validate_notnull=validate_notnull) if validate_notnull else {}
-        box.textbox(value=f'^.{field}', hidden=True, **notnull_kw)
+        box.textbox(value=f'^.{field}', hidden=True,
+                    error_label=lbl or field.replace('_', ' ').capitalize(), **notnull_kw)
         return box
 
     @extract_kwargs(grouplet=dict(slice_prefix=False, pop=True))
@@ -606,6 +608,7 @@ class GroupletHandler(BaseComponent):
         total_steps = len(menu)
         frame.data('.wizard_steps', menu)
         frame.data('.step_index', 0)
+        frame.data('.wizard_reached_index', 0)
         frame.data('.wizard_last_index', total_steps - 1)
         if has_summary:
             frame.data('.summary_editable', summary_editable)
@@ -699,6 +702,7 @@ class GroupletHandler(BaseComponent):
                     gnr_grouplet.wizardResolveRemote(this, nodes[target].label);
                     FIRE .wizard_build;
                 }
+                SET .wizard_reached_index = target;
                 SET .step_index = target;
                 SET .wizard_step_name = nodes[target] ? nodes[target].label : null;
             }
@@ -713,9 +717,11 @@ class GroupletHandler(BaseComponent):
         if saveOnNext:
             frame.data('.wizard_save_on_next', saveOnNext)
         # The current step lives in the wizard's own data and reaches the
-        # record inside a save the form is already making. The one move that
-        # writes it on its own is an advance past the stored step: progress is
-        # a change, looking back is not (_wizardSetStepName).
+        # record inside a save the form is already making, and on every step
+        # change a save follows: an advance that saves, and Back from a step
+        # that saves on Next, on a stored record, so a draft reopens where it
+        # was left. Without a save only an advance past the stored step writes
+        # it (_wizardSetStepName, _wizardBackSave).
         if resumeStepField and not has_summary:
             frame.data('.wizard_step_field', resumeStepField)
             pane.dataController("""
@@ -739,6 +745,7 @@ class GroupletHandler(BaseComponent):
                 SET .wizard_pending_index = null;
                 SET .wizard_showing_summary = false;
                 SET .wizard_page = 'steps';
+                SET .wizard_reached_index = this.form.isNewRecord() ? 0 : _last_index;
                 if(this.form.isNewRecord()){
                     FIRE .step_index = 0;
                 }else{
@@ -754,6 +761,7 @@ class GroupletHandler(BaseComponent):
                             _step_index='=.step_index',
                             _current_resource='=.current_resource',
                             _steps='=.wizard_steps',
+                            _last_index='=.wizard_last_index',
                             _reopened='=#FORM.wizard_reopened',
                             step_field=resumeStepField,
                             confirmed_ro=_confirmedReadOnly,
@@ -771,6 +779,7 @@ class GroupletHandler(BaseComponent):
                     gnr_grouplet.wizardResolveRemote(this, nodes[target].label);
                     FIRE .wizard_build;
                 }
+                SET .wizard_reached_index = nodes.length - 1;
                 SET .step_index = target;
                 SET .wizard_step_name = nodes[target] ? nodes[target].label : null;
             """, _steps='=.wizard_steps', _current_resource='=.current_resource',
@@ -885,6 +894,9 @@ class GroupletHandler(BaseComponent):
             idx='^.step_index',
             _completeLabel=completeLabel, _frameCode=frameCode,
             _saveLabel=saveLabel, _onBuilt=True)
+        # a load that repositions on the step already shown changes only how far the record got
+        frame.dataController("gnr_grouplet.wizardRefreshStepper(this, _frameCode);",
+                             _reached='^.wizard_reached_index', _frameCode=frameCode)
         if saveMainFormOnComplete:
             if has_summary:
                 frame.data('.wizard_pending_summary', False)
@@ -926,7 +938,9 @@ class GroupletHandler(BaseComponent):
         """The wizard as the mode of a th form, called from th_form: no toolbar,
         no padlock, a save on every advance, and the last step saves and closes.
         saveOnNext may name the steps (comma-separated) whose advance saves,
-        the others save nothing; saveLabel is the Next label of those steps.
+        the others save nothing on advance; saveLabel is the Next label of
+        those steps. Back from a step that saves saves a stored record too
+        (not a reopened one), so it reopens on the step where it was left.
         confirmedReadOnly opens a confirmed (or protect_write) record on the
         last step, locked and without navigation, the record saved by an
         advance included. On a draftField table confirmed means not a draft,

@@ -1452,7 +1452,15 @@ class TableBase(object):
         currentPage = self.db.currentPage
         if currentPage:
             endpoint_pars['_current_page_id'] = currentPage.page_id
-        return self.db.application.site.externalUrl(f"/sys/ep_table/{self.fullname.replace('.','/')}/{pkey}/{baseEndpoint}/{source}",**endpoint_pars)
+        return self.db.application.site.externalUrl(self.endpointPath(pkey,baseEndpoint,source),**endpoint_pars)
+
+    def endpointPath(self,pkey,endpoint,source):
+        """Path of the sys/ep_table page serving source of the record pkey of the current store"""
+        path = f"/sys/ep_table/{self.fullname.replace('.','/')}/{pkey}/{endpoint}/{source}"
+        # in multidomain externalUrl already puts the domain, that is the store, before the path
+        if self.db.usingRootstore() or self.db.usingMultiStore() or self.db.multidomain:
+            return path
+        return f'/{self.db.currentStorename}{path}'
 
     def hosting_copyToInstance(self,
                                source_instance=None,
@@ -1980,15 +1988,20 @@ class AttachmentTable(GnrDboTable):
         tbl.pyColumn('full_external_url',name_long='Full external url')
 
     def atc_exposeEndpointUrl(self):
-        result = self.attributes.get('endpoint_url') or self.db.currentEnv.get('atc_endpoint_url',False)
-        if not result:
-            jsPdfViewerPref = self.db.application.getPreference('jsPdfViewer',pkg='sys') 
-            site =  self.db.application.site
-            if jsPdfViewerPref or (site.currentPage and site.currentPage.isMobile):
-                return True
-            main_pkg_obj = site.gnrapp.packages[site.mainpackage]
-            result = main_pkg_obj.attributes.get('atc_endpoint_url')
-        return result or False
+        """True unless the table (endpoint_url), the env or the main package
+        (atc_endpoint_url) turns it off: the endpoint checks the user and the
+        record's permissions, a storage url only the storage name. The pdf
+        viewer and mobile pages need the endpoint whatever is set."""
+        site = self.db.application.site
+        result = self.attributes.get('endpoint_url')
+        if result is None:
+            result = self.db.currentEnv.get('atc_endpoint_url')
+        if result is None:
+            result = site.gnrapp.packages[site.mainpackage].attributes.get('atc_endpoint_url')
+        if result is None or boolean(result):
+            return True
+        jsPdfViewerPref = self.db.application.getPreference('jsPdfViewer', pkg='sys')
+        return bool(jsPdfViewerPref or (site.currentPage and site.currentPage.isMobile))
 
     def filepath_preview_url(self, record, field=None):
         filepath = record['filepath']

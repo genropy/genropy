@@ -272,11 +272,12 @@ class SqlQuery(object):
                 continue
             handler = pcdict[field]
             if handler:
-                for d in data:
-                    # REVIEW: commented-out line ``d[field] = handler(...)``
-                    # followed by identical uncommented line -- debug leftover.
-                    result = handler(d, field=field)
-                    d[field] = result
+                with self.db.readStoreEnv(self.storename):
+                    for d in data:
+                        # REVIEW: commented-out line ``d[field] = handler(...)``
+                        # followed by identical uncommented line -- debug leftover.
+                        result = handler(d, field=field)
+                        d[field] = result
 
     def handleBagColumns(self, data):
         """Post-process Bag-type columns (``#BAG`` / ``#BAGCOLS``) in fetched rows.

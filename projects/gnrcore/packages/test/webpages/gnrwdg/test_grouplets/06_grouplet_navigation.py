@@ -183,8 +183,10 @@ class GnrCustomWebPage(object):
     def test_11_wizard_resume(self, pane):
         """groupletWizardForm with resumeStepField: no toolbar, no padlock.
         Move a saved ticket to step 3 and save, open another ticket, reopen
-        the first: it opens on step 3. Moving back without editing and
-        closing asks nothing. A NEW record opens on step 1. The recap shows
+        the first: it opens on step 3. Moving back saves the step it lands
+        on, so closing asks nothing and the ticket reopens there. Going back
+        keeps the later steps ticked; the stepper only goes back, forward is
+        Next. A NEW record opens on step 1. The recap shows
         the subject (recap_remote_subject, that step only) and the note
         (remote_ticket_note, every step); reopening another ticket on the
         recap shows its subject, not the previous one. draftConfirm: a ticket
@@ -211,13 +213,13 @@ class GnrCustomWebPage(object):
             view_store__onStart=True)
 
     def test_13_wizard_step_summary_left(self, pane):
-        """stepSummary=True, stepper on the left: every COMPLETED step shows
-        its grouplet's __info__ template under the caption. Fill Contact and
-        Shipping and advance: each summary appears once its step is passed,
-        never on the active one. Back to Contact, change the name, advance:
-        the summary follows. Going back to Contact turns the later steps
-        pending again, and their summaries disappear. Notes has no template:
-        it never shows one."""
+        """stepSummary=True, stepper on the left: every step reached shows
+        its grouplet's __info__ template under the caption, the active one
+        included. Fill Contact and Shipping and advance to Confirm. Back to
+        Contact: the later steps keep their tick and their summary; change
+        the name: the summary follows once the step is saved. A click on a
+        later step does nothing: forward is Next. Notes has no template: it
+        never shows one."""
         pane.borderContainer(height='420px', border='1px solid silver',
                              datapath='.wizard_summary_left').groupletWizard(
             topic='wizard_summary', value='^.record',

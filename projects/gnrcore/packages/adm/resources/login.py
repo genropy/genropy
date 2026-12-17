@@ -6,6 +6,7 @@
 # Frameindex component
 
 from datetime import date
+from time import time
 
 from gnr.core.gnrdecorator import customizable
 from gnr.core.gnrdecorator import public_method
@@ -40,6 +41,8 @@ class LoginComponent(BaseComponent):
     def loginDialog(self,pane,gnrtoken=None,closable_login=None,**kwargs):
         closable_login = self.closable_login if closable_login is None else closable_login
         doLogin = self.avatar is None and self.auth_page
+        if doLogin and not kwargs.get('new_window'):
+            self.login_claimExternalUser()
         if doLogin and not closable_login and self.login_splash_url:
             pane.css('.dijitDialogUnderlay.lightboxDialog_underlay',"opacity:0;")
             if self.login_splash_url:
@@ -264,6 +267,8 @@ class LoginComponent(BaseComponent):
         waiting2fa = self.pageStore().getItem('waiting2fa')
         if waiting2fa:
             return {'error':'Waiting authentication code'}
+        # Expiry also invalidates the avatar checked before a group choice or 2FA.
+        external = self.login_externalChecked(login['user']) if login else False
         if not self.login_isChecked(login):
             return {'error':'Invalid login'}
         kwargs.pop('authenticate',None)
@@ -272,7 +277,8 @@ class LoginComponent(BaseComponent):
         device = self.login_deviceChecked(login['user'])
         if not device and page_store.getItem('login_device_required'):
             return {'error':'!![en]This user must log in with GenroApp'}
-        if (device and self.db.table('adm.user_device').loginMode() == 'signature') or self.login_ticketChecked(login['user']):
+        if (device and self.db.table('adm.user_device').loginMode() == 'signature') or self.login_ticketChecked(login['user']) \
+                or external:
             kwargs['authenticate'] = False
         derived = page_store.getItem('login_rootenv_derived') or Bag()
         checked_rootenv = page_store.getItem('login_checked_rootenv') or Bag()
@@ -303,6 +309,7 @@ class LoginComponent(BaseComponent):
         self.login_setChecked(None)
         self.login_setDevice(None)
         self.login_setTicket(None)
+        self.login_setExternal(None)
         self.connectionStore().setItem('defaultRootenv',rootenv) #no need to be locked because it's just one set
         return self.login_newWindow(rootenv=rootenv)
 
@@ -336,8 +343,9 @@ class LoginComponent(BaseComponent):
         device_tbl = self.db.table('adm.user_device')
         device = self.login_deviceChecked(user)
         # a device signature of this page names the user: in mode signature it replaces the password;
-        # so does a GenroApp ticket of this page
-        authenticate = not ((device and device_tbl.loginMode() == 'signature') or self.login_ticketChecked(user))
+        # so does a GenroApp ticket of this page, or the external login (oidc, passkeys...) it was built for
+        authenticate = not ((device and device_tbl.loginMode() == 'signature') or self.login_ticketChecked(user)
+                            or self.login_externalChecked(user))
         try:
             avatar = self.application.getAvatar(user, password=password,group_code=group_code,
                                                 authenticate=authenticate)
@@ -433,6 +441,41 @@ class LoginComponent(BaseComponent):
         """True when a GenroApp ticket consumed by this page named ``user``."""
         ticket_user = self.pageStore().getItem('login_ticket')
         return bool(ticket_user and user and ticket_user == user)
+
+    def login_claimExternalUser(self):
+        """Move the user an external login (oidc, passkeys...) verified from the connection store
+        to this page: only the login of this page skips the password for that user."""
+        with self.connectionStore() as cs:
+            proof = cs.getItem('external_verified_user')
+            # A different dialog (e.g. password recovery) must leave a pending provider login alone.
+            # A plain username has no expiry: any login dialog consumes it, so it cannot stay pending.
+            if isinstance(proof, Bag) and proof['user'] != self.external_verified_user:
+                proof = None
+            elif proof:
+                cs.setItem('external_verified_user',None)
+        self.login_setExternal(proof)
+
+    def login_setExternal(self,user):
+        with self.pageStore() as ps:
+            ps.setItem('login_external_user',user)
+
+    def login_externalChecked(self, user, provider=None):
+        """True when this page claimed the external login of ``user``, and of ``provider`` if given.
+
+        Legacy providers pass a username. A named provider must supply an absolute deadline.
+        Not a read-only check: an expired proof is cleared together with the checked avatar,
+        so the pending login of the page has to start again."""
+        proof = self.pageStore().getItem('login_external_user')
+        if not isinstance(proof, Bag):
+            return bool(provider is None and user and proof == user)
+        if not user or proof['user'] != user:
+            return False
+        deadline = proof['deadline']
+        if not proof['provider'] or not (isinstance(deadline, (int, float)) and deadline > time()):
+            self.login_setExternal(None)
+            self.login_setChecked(None)
+            return False
+        return provider is None or proof['provider'] == provider
 
     @public_method(sessionless=True)
     def login_ticketLogin(self,ticket=None):

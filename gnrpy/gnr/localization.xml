@@ -387,11 +387,18 @@
 <en_confirm fr="Confirmer" en="Confirm" de="Bestätigen" it="Conferma" base="Confirm" zh="确认"></en_confirm>
 <en_take_picture base="Take picture"></en_take_picture></genro_widgets>
 <gnrdomsource path="gnrjs/gnr_d11/js/gnrdomsource.js" ext="js"><en_edit_help base="Edit help"></en_edit_help>
-<en_loading_content base="Loading content"></en_loading_content></gnrdomsource></js></gnr_d11></gnrjs>
+<en_loading_content base="Loading content"></en_loading_content>
+<en_required_field base="Required field" de="Pflichtfeld" en="Required field" fr="Champ obligatoire" it="Campo obbligatorio"></en_required_field>
+<en_invalid_value base="Invalid value" de="Ungültiger Wert" en="Invalid value" fr="Valeur non valide" it="Valore non valido"></en_invalid_value>
+<en_value_too_long base="Value too long" de="Wert zu lang" en="Value too long" fr="Valeur trop longue" it="Valore troppo lungo"></en_value_too_long>
+<en_value_too_short base="Value too short" de="Wert zu kurz" en="Value too short" fr="Valeur trop courte" it="Valore troppo corto"></en_value_too_short>
+<en_wrong_length base="Wrong length" de="Falsche Länge" en="Wrong length" fr="Longueur incorrecte" it="Lunghezza errata"></en_wrong_length>
+<en_lookup_error base="Lookup error" de="Suchfehler" en="Lookup error" fr="Erreur de recherche" it="Errore di ricerca"></en_lookup_error>
+<en_invalid_selection base="Invalid selection" de="Ungültige Auswahl" en="Invalid selection" fr="Sélection non valide" it="Selezione non valida"></en_invalid_selection></gnrdomsource></js></gnr_d11></gnrjs>
 <resources><common><_unused><standardRecordViews path="resources/common/_unused/standardRecordViews.py" ext="py"><en_unlock base="Unlock" de="Öffnen" en="Unlock" fr="Ouvrir" it="Sbloccare"></en_unlock>
 <en_lock base="Lock" de="Sperren" en="Lock" fr="Bloquer" it="Serratura"></en_lock>
 <en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"></en_save>
-<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"></en_revert>
+<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"></en_revert>
 <en_you_cannot_unlock_this_table base="You cannot unlock this table" de="Sie können diese Tabelle nicht entsperren" en="You cannot unlock this table" fr="Vous ne pouvez pas déverrouiller ce tableau" it="Non puoi sbloccare questa tabella"></en_you_cannot_unlock_this_table>
 <en_unsaved_changes base="Unsaved changes" de="Nicht gespeicherte Änderungen" en="Unsaved changes" fr="Les modifications non enregistrées" it="Le modifiche non salvate"></en_unsaved_changes>
 <en_there_are_unsaved_changes base="There are unsaved changes" de="Es gibt nicht gespeicherte Änderungen" en="There are unsaved changes" fr="Il ya des modifications non enregistrées" it="Ci sono modifiche non salvate"></en_there_are_unsaved_changes>
@@ -440,7 +447,7 @@
 <en_next base="Next" de="Nächste" en="Next" fr="Prochaine" it="Prossimo" zh="下一步"></en_next>
 <en_last base="Last" de="Letzte" en="Last" fr="Dernier" it="Ultimo"></en_last>
 <en_save_changes base="Save changes" de="Änderungen speichern" en="Save changes" fr="Sauvegarder les changements" it="Salva i cambiamenti"></en_save_changes>
-<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"></en_revert>
+<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"></en_revert>
 <en_add base="Add" de="Hinzufügen" en="Add" fr="Ajouter" it="Aggiungere"></en_add>
 <en_delete base="Delete" de="Löschen" en="Delete" fr="Effacer" it="Elimina"></en_delete></selectionhandler>
 <thermo path="resources/common/foundation/thermo.py" ext="py"><en_stop_the_batch_execution_ base="Stop the batch execution?" de="Stoppen Sie die Batch-Ausführung?" en="Stop the batch execution?" fr="Arrêter l'exécution du lot?" it="Interrompere l'esecuzione del batch?"></en_stop_the_batch_execution_></thermo></foundation>
@@ -533,7 +540,7 @@
 <en_datamover base="Datamover" it="Trasferimento dati"></en_datamover>
 <en_data_mover base="Data Mover" de="Data Mover" en="Data Mover" fr="Data Mover" it="Data Mover"></en_data_mover>
 <en_download base="Download" de="Herunterladen" en="Download" fr="Télécharger" it="Scarica"></en_download></datamover>
-<doc_handler><doc_handler path="resources/common/gnrcomponents/doc_handler/doc_handler.py" ext="py"><en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"></en_revert>
+<doc_handler><doc_handler path="resources/common/gnrcomponents/doc_handler/doc_handler.py" ext="py"><en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"></en_revert>
 <en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"></en_save>
 <en_view base="View" de="Ansicht" en="View" fr="Vue" it="Vista"></en_view>
 <en_edit base="Edit" de="Bearbeiten" en="Edit" fr="Éditer" it="Modifica"></en_edit></doc_handler></doc_handler>
@@ -610,7 +617,7 @@
 <en_form_commands base="Form Commands" de="Form-Befehle" en="Form Commands" fr="Commandes Formulaire" it="Modulo Comandi"></en_form_commands>
 <en_dismiss base="Dismiss" de="Entlassen" en="Dismiss" fr="Rejeter" it="Esci"></en_dismiss>
 <en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"></en_save>
-<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"></en_revert>
+<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"></en_revert>
 <en_this_record_cannot_be_deleted base="This record cannot be deleted" de="Dieser Datensatz kann nicht gelöscht werden" en="This record cannot be deleted" fr="Cet enregistrement ne peut pas être supprimé" it="Questo record non può essere eliminato"></en_this_record_cannot_be_deleted>
 <en_delete_current_record base="Delete current record" de="Aktuellen Datensatz löschen" en="Delete current record" fr="Supprimer enregistrement en cours" it="Elimina record corrente"></en_delete_current_record>
 <en_set_archiviation_date base="Set Archiviation date" it="Data di archiviazione"></en_set_archiviation_date>
@@ -669,7 +676,7 @@
 <en_add base="Add" de="Hinzufügen" en="Add" fr="Ajouter" it="Aggiungere"></en_add>
 <en_add_sibling base="Add Sibling" de="Geschwister hinzufügen" en="Add sibling" fr="Ajouter fratrie" it="Aggiungere fratello"></en_add_sibling>
 <en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"></en_save>
-<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"></en_revert>
+<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"></en_revert>
 <en_delete base="Delete" de="Löschen" en="Delete" fr="Effacer" it="Elimina"></en_delete>
 <en_tree base="Tree" de="Baum" en="Tree" fr="Arbre" it="Albero"></en_tree>
 <en_picker base="Picker" de="Pflücker" en="Picker" fr="Cueilleur" it="Picker"></en_picker>
@@ -881,7 +888,7 @@
 <en_back base="Back" de="Zurück" en="Back" fr="Dos" it="Indietro"></en_back>
 <en_cancel base="Cancel" de="Stornieren" en="Cancel" fr="Annuler" it="Annulla"></en_cancel>
 <en_close base="Close" de="Schließen" en="Close" fr="Près" it="Chiudi"></en_close>
-<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Ritornare"></en_revert>
+<en_revert base="Revert" de="Zurückkehren" en="Revert" fr="Revenir" it="Annulla modifiche"></en_revert>
 <en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"></en_save>
 <en_record_history base="Record History" it="Cronologia dei record"></en_record_history>
 <en_copy_and_paste base="Copy and paste" de="Kopieren und Einfügen" en="Copy and paste" fr="Copier coller" it="Copia e incolla"></en_copy_and_paste>
