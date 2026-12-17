@@ -92,3 +92,48 @@ def test_loading_another_resource_keeps_the_bound_route(site):
     loader.mixinPageComponent(other_page, 'routing_item:Grouplet')
     assert serializedFuncName(held) == before
     assert serializedFuncName(other_page.gr_getTemplate) == '*|routing_item:Grouplet;gr_getTemplate'
+
+
+def test_nested_overrides_share_the_host_import_cache(site, tmp_path):
+    from gnr.core.gnrlang import gnrImport
+
+    fake_site, resource_dirs = site
+    base = tmp_path / 'base_amount.py'
+    base.write_text(
+        'from gnr.web.gnrbaseclasses import BaseComponent\n'
+        'marker = object()\n'
+        'class Amount(BaseComponent):\n'
+        '    def amount(self, value):\n'
+        '        return value, marker\n')
+    for name, dependency, operation in [('delivery', 'base_amount', '+ 10'),
+                                        ('round_trip', 'delivery', '* 2')]:
+        (tmp_path / (name + '.py')).write_text(
+            'from gnr.web.gnrbaseclasses import BaseComponent\n'
+            'class Amount(BaseComponent):\n'
+            f'    py_requires = "{dependency}:Amount"\n'
+            '    def amount(self, value):\n'
+            '        result, marker = self.amount_(value)\n'
+            f'        return result {operation}, marker\n')
+    marker = gnrImport(str(base), avoidDup=True).marker
+    page = _FakePage(resource_dirs)
+    fake_site.resource_loader.mixinPageComponent(page, 'round_trip:Amount')
+    assert page.amount(5) == (30, marker)
+    assert page.amount_(5) == (15, marker)
+
+
+def test_component_address_uses_host_cache_and_errors(tmp_path):
+    from gnr.core.gnrlang import GnrException, classMixin, gnrImport, instanceMixin
+
+    path = tmp_path / 'amount.py'
+    path.write_text(
+        'marker = object()\n'
+        'class Amount:\n'
+        '    def origin(self):\n'
+        '        return marker\n')
+    marker = gnrImport(str(path), avoidDup=True).marker
+    page = GnrObject()
+    assert instanceMixin(page, f'{path}:*') == ['origin']
+    assert page.origin() is marker
+    assert instanceMixin(page, f'{path}:Missing') == []
+    with pytest.raises(GnrException, match='Amount is not a proxy'):
+        classMixin(type('Resource', (), {}), f'{path}:Amount AS other')

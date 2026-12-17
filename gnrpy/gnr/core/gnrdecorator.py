@@ -21,8 +21,14 @@
 #Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
 import warnings
-from functools import wraps
+from genro_toolbox import mixins as _mixins
 from gnr.core.gnrdict import dictExtract
+
+# Keep the existing decorator imports for application packages.
+customizable = _mixins.customizable
+oncalled = _mixins.oncalled
+oncalling = _mixins.oncalling
+
 
 def metadata(**kwargs):
     """TODO"""
@@ -168,37 +174,6 @@ def extract_kwargs(_adapter=None,_dictkwargs=None,**extract_kwargs):
         return wrapper
     return decore
 
-
-def customizable(func):
-    """if methods==='foo':
-            search: foo_oncalling_xyz
-                     foo_oncalled_xyz"""
-    def customize(page,name,*args,**kwargs):
-        cust_list = [(k,getattr(page,k)) for k in dir(page) if k.startswith(name) and not k.endswith('_')]
-        for k,handler in sorted(cust_list,key=lambda t: t[1].__order):
-            result = handler(*args,**kwargs)
-            if result is False:
-                return result
-
-    @wraps(func)
-    def wrapper(page,*args,**kwargs):
-        oncalling_result = customize(page,'%s_oncalling_' %func.__name__,*args,**kwargs)
-        if oncalling_result is False:
-            return
-        result = func(page,*args,**kwargs)
-        kwargs['_original_result'] = result
-        customize(page,'%s_oncalled_' %func.__name__,*args,**kwargs)
-        return result
-    return wrapper
-
-def oncalling(func):
-    setattr(func,'mixin_as','%s_oncalling_#' %(func.__name__))
-    return func
-
-
-def oncalled(func):
-    setattr(func,'mixin_as','%s_oncalled_#' %(func.__name__))
-    return func
 
 def deprecated(message=None):
     """This is a decorator which can be used to mark functions
