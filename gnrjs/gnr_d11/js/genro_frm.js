@@ -2404,14 +2404,24 @@ dojo.declare("gnr.GnrFrmHandler", null, {
         if (dojo.isIE > 0) {
             return;
         }
-        var invalidFields = this.getInvalidFields();
-        var first = invalidFields.getItem("#0");
-        var key = objectKeyByIdx(first, 0);
-        var sourceNode = genro.src.nodeBySourceNodeId(first[key]);
-        if(sourceNode && sourceNode.widget){
-            sourceNode.widget.focus();
+        var ids = [];
+        this.getInvalidFields().forEach(function(n){
+            ids = ids.concat(objectValues(n.getValue() || {}));
+        });
+        ids = ids.concat(this.getInvalidDojo().keys());
+        for (var i = 0; i < ids.length; i++) {
+            var sourceNode = genro.src.nodeBySourceNodeId(ids[i]);
+            var domNode = sourceNode && (sourceNode._validationDomNode(true) || sourceNode._validationDomNode());
+            var widget = sourceNode && sourceNode.widget;
+            var target = widget || domNode;
+            if (!domNode || !domNode.offsetParent || typeof (target && target.focus) != 'function'
+                    || (widget && (widget.disabled || widget.readOnly))) {
+                continue;
+            }
+            domNode.scrollIntoView({block: 'nearest'});
+            target.focus();
+            return;
         }
-        
     },
     _resolveFieldError: function(sn){
         let err = sn && sn._validations && sn._validations.error;

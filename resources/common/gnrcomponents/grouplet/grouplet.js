@@ -8,10 +8,7 @@ var gnr_grouplet = {
             return;
         }
         if (!form.isValid()) {
-            genro.publish('floating_message', {
-                message: _T('!!Please complete required fields'),
-                messageType: 'warning'
-            });
+            this._wizardInvalidStep(form);
             return;
         }
         if (!form.changed) {
@@ -98,6 +95,14 @@ var gnr_grouplet = {
         }
     },
 
+    _wizardInvalidStep: function(stepForm) {
+        genro.publish('floating_message', {
+            message: _T('!!Please complete required fields') + '<br>' + stepForm._buildInvalidMessage(),
+            messageType: 'warning'
+        });
+        stepForm.focusFirstInvalidField();
+    },
+
     wizardRegisterStep: function(stepForm) {
         var parentForm = stepForm && stepForm.getParentForm();
         if (parentForm) {
@@ -126,10 +131,7 @@ var gnr_grouplet = {
             }
         };
         if (stepForm && !stepForm.isValid()) {
-            genro.publish('floating_message', {
-                message: _T('!!Please complete required fields'),
-                messageType: 'warning'
-            });
+            this._wizardInvalidStep(stepForm);
             return;
         }
         if (stepForm && stepForm.changed) {

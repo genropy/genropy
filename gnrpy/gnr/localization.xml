@@ -387,7 +387,14 @@
 <en_confirm fr="Confirmer" en="Confirm" de="Bestätigen" it="Conferma" base="Confirm" zh="确认"></en_confirm>
 <en_take_picture base="Take picture"></en_take_picture></genro_widgets>
 <gnrdomsource path="gnrjs/gnr_d11/js/gnrdomsource.js" ext="js"><en_edit_help base="Edit help"></en_edit_help>
-<en_loading_content base="Loading content"></en_loading_content></gnrdomsource></js></gnr_d11></gnrjs>
+<en_loading_content base="Loading content"></en_loading_content>
+<en_required_field base="Required field" de="Pflichtfeld" en="Required field" fr="Champ obligatoire" it="Campo obbligatorio"></en_required_field>
+<en_invalid_value base="Invalid value" de="Ungültiger Wert" en="Invalid value" fr="Valeur non valide" it="Valore non valido"></en_invalid_value>
+<en_value_too_long base="Value too long" de="Wert zu lang" en="Value too long" fr="Valeur trop longue" it="Valore troppo lungo"></en_value_too_long>
+<en_value_too_short base="Value too short" de="Wert zu kurz" en="Value too short" fr="Valeur trop courte" it="Valore troppo corto"></en_value_too_short>
+<en_wrong_length base="Wrong length" de="Falsche Länge" en="Wrong length" fr="Longueur incorrecte" it="Lunghezza errata"></en_wrong_length>
+<en_lookup_error base="Lookup error" de="Suchfehler" en="Lookup error" fr="Erreur de recherche" it="Errore di ricerca"></en_lookup_error>
+<en_invalid_selection base="Invalid selection" de="Ungültige Auswahl" en="Invalid selection" fr="Sélection non valide" it="Selezione non valida"></en_invalid_selection></gnrdomsource></js></gnr_d11></gnrjs>
 <resources><common><_unused><standardRecordViews path="resources/common/_unused/standardRecordViews.py" ext="py"><en_unlock base="Unlock" de="Öffnen" en="Unlock" fr="Ouvrir" it="Sbloccare"></en_unlock>
 <en_lock base="Lock" de="Sperren" en="Lock" fr="Bloquer" it="Serratura"></en_lock>
 <en_save fr="Sauvegarder" de="Speichern" en="Save" it="Salva" base="Save"></en_save>

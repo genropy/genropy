@@ -442,7 +442,8 @@ test('Confirm saves a changed step first and confirms on its reload', () => {
     assert.equal(pending.recordAttrs._draft, false);
     assert.equal(pending.data['.wizard_confirming'], true);
     const blockedContext = createContext();
-    const invalid = {isValid: () => false, changed: true, save: () => assert.fail('an invalid step is not saved')};
+    const invalid = {isValid: () => false, changed: true, save: () => assert.fail('an invalid step is not saved'),
+                     _buildInvalidMessage: () => '<b>Room</b>: notnull', focusFirstInvalidField: () => {}};
     const blocked = createConfirm(blockedContext, {}, {stepForm: invalid});
     assert.equal(blocked.recordAttrs._draft, true);
     assert.equal(blocked.main.saved.length, 0);

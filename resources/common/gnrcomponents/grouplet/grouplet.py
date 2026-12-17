@@ -324,13 +324,14 @@ class GroupletHandler(BaseComponent):
     def gr_groupletChoice(self, pane, field=None, table=None, columns=None, where=None,
                           order_by=None, rows=None, value_column='pkey', glyph=None,
                           title=None, note=None, caption_field=None, groups=None,
-                          autoNext=True, validate_notnull=True, **kwargs):
+                          autoNext=True, validate_notnull=True, lbl=None, **kwargs):
         """Tiles that set `field` to one value of `rows` (or of a query on `table`,
         kwargs are its parameters). glyph, title and note: a column, a $template
         or a callable(row). groups: dicts of caption, condition(row), _class and
         tint (a CSS colour washed over the tiles' background).
         In a wizard step a click also advances it (autoNext). validate_notnull
-        False leaves the choice optional."""
+        False leaves the choice optional; lbl names the field in the message
+        of a step left without a choice."""
         if rows is None:
             rows = self.db.table(table).query(columns=columns or '*', where=where,
                                               order_by=order_by, **kwargs).fetch()
@@ -370,7 +371,8 @@ class GroupletHandler(BaseComponent):
                     text.div(render(note, row), _class='grouplet_choice_note')
         # without the attribute a grouplet's __info__ mandatory can still require it
         notnull_kw = dict(validate_notnull=validate_notnull) if validate_notnull else {}
-        box.textbox(value=f'^.{field}', hidden=True, **notnull_kw)
+        box.textbox(value=f'^.{field}', hidden=True,
+                    error_label=lbl or field.replace('_', ' ').capitalize(), **notnull_kw)
         return box
 
     @extract_kwargs(grouplet=dict(slice_prefix=False, pop=True))
