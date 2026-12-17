@@ -138,10 +138,18 @@ class Form(BaseComponent):
     def objectResource_template(self,bc, **kwargs):
         bc.dataFormula('#FORM.is_mail', 'is_mail?"*":null', is_mail='^#FORM.record.is_mail')
         bc.dataFormula('#FORM.is_print', 'is_print?true:null', is_print='^#FORM.record.is_print')
+        bc.css('.uo_tpl_sheet', """max-width:60em;margin:1em auto;background:var(--surface-bg);
+                                   border:thin solid var(--border-color);border-radius:var(--radius-md);
+                                   box-shadow:0 .35em .9em -.5em #0003;""")
+        bc.css('.uo_tpl_head', 'padding:.6em 1em;border-bottom:thin solid var(--border-color);')
+        bc.css('.uo_tpl_lbl', 'color:var(--text-muted);margin-right:.6em;')
+        bc.css('.uo_tpl_subject', 'font-weight:600;')
+        bc.css('.uo_tpl_subject.uo_tpl_inherited', 'font-weight:normal;font-style:italic;color:var(--text-muted);')
+        bc.css('.uo_tpl_body', 'min-height:12em;padding:1em;box-sizing:border-box;')
         languages = self.db.table('adm.language').query(columns='$code', order_by='$code').fetch()
         if not languages:
             bc.dataFormula('#FORM.paletteCode', "pkey?'template_editor_'+pkey:null", pkey='^#FORM.pkey')
-            self._userobjectTemplateChunk(bc.roundedGroup(title='!![en]Template management', overflow_y='auto'),
+            self._userobjectTemplateChunk(bc.contentPane(region='center'),
                                           field='data', paletteCode='^#FORM.paletteCode')
             return
         tc = bc.tabContainer(region='center', margin='2px')
@@ -157,16 +165,22 @@ class Form(BaseComponent):
                                           emailChunk='^#FORM.is_mail_base' if code == 'base' else '^#FORM.is_mail_localized')
 
     def _userobjectTemplateChunk(self, pane, field=None, paletteCode=None, emailChunk='^#FORM.is_mail'):
-        pane.templateChunk(template=f'^#FORM.record.{field}',
-                           editable=True,
-                           height='100%',
-                           min_height='400px',
-                           table='^#FORM.record.tbl',
-                           selfsubscribe_onChunkEdit='this.form.save();',
-                           emailChunk=emailChunk,
-                           showLetterhead='^#FORM.is_print',
-                           paletteCode=paletteCode,
-                           padding='5px', overflow='auto', style='box-sizing:border-box;')
+        sheet = pane.div(_class='uo_tpl_sheet')
+        subject = f'^#FORM.record.{field}.metadata.email.subject'
+        head = sheet.div(_class='uo_tpl_head', hidden='^#FORM.record.is_mail?=!#v')
+        head.span('!![en]Subject', _class='uo_tpl_lbl')
+        head.span(subject, _class='uo_tpl_subject')
+        if field != 'data':
+            head.span('^#FORM.record.data.metadata.email.subject',
+                      _class='uo_tpl_subject uo_tpl_inherited', hidden=subject)
+        sheet.templateChunk(template=f'^#FORM.record.{field}',
+                            editable=True,
+                            table='^#FORM.record.tbl',
+                            selfsubscribe_onChunkEdit='this.form.save();',
+                            emailChunk=emailChunk,
+                            showLetterhead='^#FORM.is_print',
+                            paletteCode=paletteCode,
+                            _class='uo_tpl_body')
 
     def objectResource_dash_groupby(self,bc, **kwargs):
         pass

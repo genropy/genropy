@@ -130,5 +130,7 @@ class AdmMailService(MailService):
         if not language:
             return
         for code,variant in data_localized.items():
-            if code.lower()==language and variant and variant['compiled']:
+            compiled = variant['compiled'] if variant else None
+            body = compiled['main'] if isinstance(compiled,Bag) else compiled
+            if code.lower()==language and (body or '').strip():
                 return variant

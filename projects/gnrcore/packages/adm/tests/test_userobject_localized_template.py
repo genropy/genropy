@@ -59,6 +59,7 @@ class TestLocalizedTemplateMail(BaseGnrTest):
         partial_localized = Bag()
         partial_localized['IT'] = Bag(dict(compiled='Ciao $username'))
         partial_localized['de'] = _template('Willkommen', None)
+        partial_localized['es'] = _template('Bienvenido', Bag(dict(main='')))
         partial_localized['fr'] = _template('Bienvenue', 'Salut $username')
         partial_localized['fr.metadata.email_compiled.to_address'] = 'elsewhere@example.com'
         partial_localized['fr.metadata.email_compiled.cc_address'] = 'copy@example.com'
@@ -130,9 +131,10 @@ class TestLocalizedTemplateMail(BaseGnrTest):
         assert pars['subject'] == 'Welcome'
         assert pars['to_address'] == 'ada@example.com'
 
-    def test_variant_without_body_is_ignored(self):
+    @pytest.mark.parametrize('language', ['de', 'es'])
+    def test_variant_without_body_is_ignored(self, language):
         pars = self._partial_pars(Bag(dict(username='ada', email='ada@example.com')),
-                                  language='de')
+                                  language=language)
         assert 'Hello ada' in pars['body']
         assert pars['subject'] == 'Welcome'
 

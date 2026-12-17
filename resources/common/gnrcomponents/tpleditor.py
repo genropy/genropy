@@ -184,7 +184,7 @@ class TemplateEditorBase(BaseComponent):
         template = templateReplace(datacontent, varsdict, True,False,conditionalMode=False)
         compiled = Bag()
         cmain = template
-        if HT:
+        if HT and template.strip():
             doc = HT.parse(StringIO(template)).getroot()
             
             innerdatasources = doc.xpath("//*[@row_datasource]")

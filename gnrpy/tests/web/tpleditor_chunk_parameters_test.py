@@ -145,3 +145,9 @@ class TestChunkEditorParameters(BaseGnrTest):
         assert attributes['masks']['notification_url'] == '%s/detail'
         # parameters are not columns of the template table
         assert 'occurrences' not in attributes['columns']
+
+    def test_empty_content_compiles_to_an_empty_main(self):
+        for content in (None, '', '  \n'):
+            compiled = self.chunk_editor_page().te_compileTemplate(
+                table=CHUNK_TABLE, datacontent=content, varsbag=Bag())['compiled']
+            assert not (compiled['main'] or '').strip()
