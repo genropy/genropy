@@ -222,8 +222,9 @@ Tags
       ``pkg.table.field``. To move an existing instance, see
       ``docs/development/sys-counters-migration.md``.
 
-    A missing tag or attribute reads as ``False`` for a boolean switch and as
-    ``None`` for one carrying a value.
+    A missing tag or attribute reads as the switch's default: ``False`` for a
+    boolean switch and ``None`` for one carrying a value, unless its entry above
+    states another default.
 
     ``gnr web serve`` switches features on for a single run with ``--xpr``, a
     comma-separated list of ``group.name`` (the switch is on) or
