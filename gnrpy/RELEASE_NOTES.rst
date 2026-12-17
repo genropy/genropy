@@ -1,3 +1,27 @@
+Release 26.12.17
+================
+
+Security
+--------
+
+* sys: the error detail page (``sys/ep_error``) was served without
+  authentication; it now requires the ``_DEV_`` or ``admin`` tag
+  (#2012, #2019)
+
+Bug fixes
+---------
+
+* ``sys/ep_table`` urls, such as attachment file urls and the download
+  link of the page itself, carry the dbstore of their record as first
+  path segment: opening one for a record of a dbstore no longer fails
+  with ``RecordNotExistingError``. Urls of root store records, of
+  instances without dbstores and of multidomain sites are unchanged
+  (#2049)
+* sql: the Python columns of a query or record read with an explicit
+  ``_storename`` are evaluated in that store instead of the current one
+  (#2049)
+
+
 Release 26.11.30
 ================
 
