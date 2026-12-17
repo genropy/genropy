@@ -119,6 +119,7 @@ class TestEpTableUserAuth(BaseGnrTest):
                                          request_kwargs=dict(request.args))
         self.site.currentPage = page
         body = page()
+        self.response = response
         return response.status_code, body
 
     def test_logged_user_reads_the_document_without_a_page(self):
@@ -183,6 +184,29 @@ class TestEpTableUserAuth(BaseGnrTest):
         assert body == ''
 
     def test_no_session_is_refused_with_a_way_to_log_in(self):
+        status, body = self._get()
+        assert status == 403
+        assert self._points_to_login(body)
+
+    def test_viewer_is_given_the_file_name(self):
+        _, cookie = self._connect('ep_alice')
+        self._get(cookie=cookie)
+        disposition = self.response.headers['Content-Disposition']
+        assert disposition.startswith('inline; ')
+        assert f'filename="{self.node.basename}"' in disposition
+        self._get(cookie=cookie, force_download='true')
+        assert self.response.headers['Content-Disposition'].startswith('attachment; ')
+
+    def test_a_record_the_table_refuses_to_load_is_not_served(self, monkeypatch):
+        tbl = self.db.table('adm.htmltemplate_atc')
+
+        def onLoading(record, newrecord, loadingParameters, recInfo):
+            if record['id'] == self.pkey:
+                raise tbl.exception('business_logic', msg='reserved')
+
+        monkeypatch.setattr(tbl, 'onLoading', onLoading, raising=False)
+        _, cookie = self._connect('ep_alice')
+        assert self._get(cookie=cookie) == (403, '')
         status, body = self._get()
         assert status == 403
         assert self._points_to_login(body)

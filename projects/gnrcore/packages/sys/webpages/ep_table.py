@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
+from urllib.parse import quote
+
 from gnr.lib.gnrheif import HEIF_EXTENSIONS, heif_preview_jpeg, heif_storage_path
 from gnr.sql.gnrsql_exceptions import GnrSqlMissingTable
+from gnr.sql.gnrsqltable import GnrSqlBusinessLogicException
 from gnr.core.gnrstring import templateReplace
 from gnr.core.gnrbag import Bag
 from gnr.web.gnrwebpage import GnrUserNotAllowed
@@ -44,6 +47,7 @@ class GnrCustomWebPage(object):
                 return preview
         if self.is_inline_displayable(documentNode) or force_download:
             self.response.content_type = documentNode.mimetype
+            self.response.add_header('Content-Disposition', self._contentDisposition(documentNode, force_download))
             if self.response.content_type == 'application/pdf' and documentNode.watermark:
                 pdfService = self.site.getService('pdf')
                 return pdfService.watermarkedPDF([documentNode],watermark=documentNode.watermark,watermark_align='center')
@@ -59,6 +63,13 @@ class GnrCustomWebPage(object):
                 tpl,{'download_url':download_url}
             )
 
+
+    def _contentDisposition(self, documentNode, force_download=False):
+        # without it a viewer names the document after the url's last segment, the source column
+        basename = documentNode.basename
+        fallback = basename.encode('ascii', 'replace').decode().replace('"', '_')
+        disposition = 'attachment' if force_download else 'inline'
+        return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(basename)}"
 
     def _notLoggedPage(self):
         # a saved link opened without a live session: say why and point to the login
@@ -77,6 +88,17 @@ class GnrCustomWebPage(object):
         page_item = self.site.register.page(page_id) if page_id else None
         if page_item and page_item['user'] == user:
             return page_item
+
+    def _checkRecordReadable(self, tblobj, record):
+        # the fetch by pkey skips the env conditions: the table's loading hook is where a
+        # row-level read rule closes that path, as for a form
+        table_onLoading = getattr(tblobj, 'onLoading', None)
+        if not table_onLoading:
+            return
+        try:
+            table_onLoading(record, False, {}, {})
+        except GnrSqlBusinessLogicException:
+            raise GnrUserNotAllowed
 
     def _get_documentNode(self,tblobj,pkey=None,source=None,version=None,**kwargs):
         if version=='_latest_':
@@ -107,6 +129,7 @@ class GnrCustomWebPage(object):
         if readTags is not False:
             #do with permissions
             related_page_item = self._checkUserPermission(readTags,**kwargs)
+        self._checkRecordReadable(tblobj, record)
         documentNode = None
         clientRecordUpdater = Bag()
         storage_path = (heif_storage_path(documentPath) if source == 'filepath' and hasattr(tblobj, '_atcStorageNode')
