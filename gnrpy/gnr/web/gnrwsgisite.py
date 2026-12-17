@@ -917,10 +917,46 @@ class GnrWsgiSite(object):
             return None
         return tblobj._atcStorageNode(record)
 
+    def _privateAttachmentUrl(self, storageNode):
+        """For a file in home under the default attachment path of a table whose
+           attachments are private (<pkg>_<tbl>/<maintable_id>/<file>): the
+           sys/ep_table url of the attachment record holding it, '' when none does.
+           None for every other file, served as before."""
+        relpath = self.storage_handler.homeRelativePath(storageNode)
+        segments = relpath.split('/') if relpath else []
+        if len(segments) < 3:
+            return None
+        tblobj = self._attachmentTableOfFolder(segments[0])
+        if tblobj is None or not tblobj.atc_endpointConfigured():
+            return None
+        rows = tblobj.query(columns='$id', where='$filepath IN :paths',
+                            paths=[f'home:{relpath}', relpath], ignorePartition=True,
+                            excludeDraft=False, limit=1).fetch()
+        if not rows:
+            return ''
+        return self.externalUrl(f"/sys/ep_table/{tblobj.fullname.replace('.', '/')}/{rows[0]['pkey']}/get/filepath")
+
+    def _attachmentTableOfFolder(self, folder):
+        """The attachment table whose default path starts with folder (<pkg>_<tbl>)"""
+        for pkg, package in self.db.packages.items():
+            if not folder.startswith(f'{pkg}_'):
+                continue
+            tblname = f'{folder[len(pkg) + 1:]}_atc'
+            if tblname in package.tables:
+                tblobj = self.db.table(f'{pkg}.{tblname}')
+                if hasattr(tblobj, 'atc_endpointConfigured'):
+                    return tblobj
+        return None
+
     def storageDispatcher(self,path_list,environ,start_response,storageType=None,**kwargs):
         storageNode = self.storageNodeFromPathList(path_list, storageType)
         if storageNode is None or self.storage_handler.isPrivateNode(storageNode):
             return self.not_found_exception(environ, start_response)
+        attachment_url = self._privateAttachmentUrl(storageNode)
+        if attachment_url is not None:
+            if not attachment_url:
+                return self.not_found_exception(environ, start_response)
+            return self.redirect(environ, start_response, location=attachment_url, temporary=True)
         exists = storageNode.exists
         if not exists and '_lazydoc' in kwargs:
             #fullpath = None ### QUI NON DOBBIAMO USARE I FULLPATH
