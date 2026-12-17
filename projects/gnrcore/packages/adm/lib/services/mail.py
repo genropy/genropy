@@ -73,25 +73,31 @@ class AdmMailService(MailService):
         else:
             raise GnrException('missing parameters for getting template')
         tpl = Bag(tpl)
-        if language and data_localized:
-            tpl = Bag(data_localized)[language] or tpl
-        metadata = tpl['metadata']
+        metadata = tpl['metadata'] or Bag()
         compiled = tpl['compiled']
-        email_compiled = metadata['email_compiled']
+        email_pars = dict(Bag(metadata['email_compiled']).items())
+        if data_localized:
+            if not language and email_pars.get('language'):
+                record_id = self.parent.db.table(table).recordAs(record_id)
+                language = templateReplace(email_pars['language'],record_id)
+            variant = self._localizedTemplate(Bag(data_localized),language)
+            if variant:
+                compiled = variant['compiled']
+                email_pars['subject'] = variant['metadata.email_compiled.subject'] or email_pars.get('subject','')
         htmlbuilder = TableTemplateToHtml(table=self.parent.db.table(table))
         letterhead_id = letterhead_id or metadata['default_letterhead']
         if letterhead_id:
             html_text = htmlbuilder(record=record_id,template=compiled,letterhead_id=letterhead_id, extra_kwargs=extra_kwargs)
         else:
             html_text = htmlbuilder.contentFromTemplate(record=record_id,template=compiled, extra_kwargs=extra_kwargs)
-        to_address = to_address or templateReplace(email_compiled.getItem('to_address',''),htmlbuilder.record)
-        subject = subject or templateReplace(email_compiled.getItem('subject',''),htmlbuilder.record)
-        cc_address = cc_address or templateReplace(email_compiled.getItem('cc_address',''),htmlbuilder.record)
-        bcc_address = bcc_address or templateReplace(email_compiled.getItem('bcc_address',''),htmlbuilder.record)
-        from_address =from_address or templateReplace(email_compiled.getItem('from_address',''),htmlbuilder.record)
+        to_address = to_address or templateReplace(email_pars.get('to_address',''),htmlbuilder.record)
+        subject = subject or templateReplace(email_pars.get('subject',''),htmlbuilder.record)
+        cc_address = cc_address or templateReplace(email_pars.get('cc_address',''),htmlbuilder.record)
+        bcc_address = bcc_address or templateReplace(email_pars.get('bcc_address',''),htmlbuilder.record)
+        from_address =from_address or templateReplace(email_pars.get('from_address',''),htmlbuilder.record)
         if not from_address:
             from_address = self.get_account_params(**kwargs)['from_address']
-        attachments = attachments or templateReplace(email_compiled.getItem('attachments',''),htmlbuilder.record)
+        attachments = attachments or templateReplace(email_pars.get('attachments',''),htmlbuilder.record)
         if attachments and isinstance(attachments,str):
             attachments = attachments.replace('\n',',').split(',')
             attachments = [a for a in attachments if a]
@@ -118,3 +124,11 @@ class AdmMailService(MailService):
                       reply_to=reply_to, priority=priority)
 
         return kwargs
+
+    def _localizedTemplate(self,data_localized,language):
+        language = (language or '').strip()[:2].lower()
+        if not language:
+            return
+        for code,variant in data_localized.items():
+            if code.lower()==language and variant and variant['compiled']:
+                return variant

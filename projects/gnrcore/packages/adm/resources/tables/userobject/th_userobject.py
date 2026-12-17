@@ -147,20 +147,23 @@ class Form(BaseComponent):
         tc = bc.tabContainer(region='center', margin='2px')
         variants = [('base', '!![en]Base', 'data')]
         variants += [(r['code'], r['code'].upper(), f'data_localized.{r["code"]}') for r in languages]
+        bc.dataFormula('#FORM.is_mail_base', 'is_mail?"*,language":null', is_mail='^#FORM.record.is_mail')
+        bc.dataFormula('#FORM.is_mail_localized', 'is_mail?"subject":null', is_mail='^#FORM.record.is_mail')
         for code, title, field in variants:
             bc.dataFormula(f'#FORM.paletteCode_{code}', f"pkey?'template_editor_'+pkey+'_{code}':null",
                            pkey='^#FORM.pkey')
             self._userobjectTemplateChunk(tc.contentPane(title=title),
-                                          field=field, paletteCode=f'^#FORM.paletteCode_{code}')
+                                          field=field, paletteCode=f'^#FORM.paletteCode_{code}',
+                                          emailChunk='^#FORM.is_mail_base' if code == 'base' else '^#FORM.is_mail_localized')
 
-    def _userobjectTemplateChunk(self, pane, field=None, paletteCode=None):
+    def _userobjectTemplateChunk(self, pane, field=None, paletteCode=None, emailChunk='^#FORM.is_mail'):
         pane.templateChunk(template=f'^#FORM.record.{field}',
                            editable=True,
                            height='100%',
                            min_height='400px',
                            table='^#FORM.record.tbl',
                            selfsubscribe_onChunkEdit='this.form.save();',
-                           emailChunk='^#FORM.is_mail',
+                           emailChunk=emailChunk,
                            showLetterhead='^#FORM.is_print',
                            paletteCode=paletteCode,
                            padding='5px', overflow='auto', style='box-sizing:border-box;')

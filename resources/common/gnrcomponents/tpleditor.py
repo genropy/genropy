@@ -424,9 +424,7 @@ class TemplateEditor(TemplateEditorBase):
             emailFields = '*'
         if emailFields is True:
             emailFields = 'subject,from_address'
-        elif emailFields == '*':
-            emailFields = 'subject,from_address,to_address,cc_address,bcc_address,attachments'
-        emailFields = emailFields.split(',')
+        emailFields = emailFields.replace('*','subject,from_address,to_address,cc_address,bcc_address,attachments').split(',')
     
         fb = pane.div(padding_right='30px').formbuilder(cols=1, border_spacing='2px',width='100%',fld_width='100%',
                               tdl_width='8em',colswidth='auto',datapath='.data.metadata.email')
@@ -442,6 +440,8 @@ class TemplateEditor(TemplateEditorBase):
             fb.textbox(value='^.bcc_address', lbl='!!BCC',dropTypes = 'text/plain')
         if 'attachments' in emailFields:
             fb.simpleTextArea(value='^.attachments', lbl='!!Attachments',dropTypes = 'text/html')
+        if 'language' in emailFields:
+            fb.textbox(value='^.language', lbl='!![en]Language',dropTypes = 'text/plain')
         
 
     def _te_frameEdit(self,frame,editorConstrain=None,plainText=None,emailChunk=None):

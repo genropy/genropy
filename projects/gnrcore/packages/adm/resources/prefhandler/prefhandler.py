@@ -282,7 +282,7 @@ class AppPrefHandler(BasePreferenceTabs):
         mailservice = self.getService('mail')
         if template_id:
             mailservice.sendUserTemplateMail(record_id=user_record, template_id=template_id,
-                                                language=user_record['language'],
+                                                language=user_record['language'] or user_record['locale'],
                                                 html=True, **self._immediate_message_parameters())
         else:
             mailservice.sendmail_template(user_record, to_address=user_record['email'],
