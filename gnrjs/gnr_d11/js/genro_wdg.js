@@ -1885,6 +1885,8 @@ dojo.declare("gnr.GridEditor", null, {
                 var rc = that.findNextEditableCell({row:editingInfo.row, col:editingInfo.col}, delta);
                 if (rc) {
                     that.startEdit(rc.row, rc.col);
+                }else if(delta.r==0 && delta.c==1){
+                    that.grid.addRowOnTab(editingInfo.row);
                 }
             }
         });

@@ -1103,8 +1103,9 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
         });
         if(sourceNode.attr.autoInsert){
             dojo.connect(widget,'setStorepath',function(val,kw){
-                if(kw.evt=='upd' && kw.reason!='autoRow' && kw.node.label==widget.masterEditColumn()){
-                    if(!isNullOrBlank(kw.value) && isNullOrBlank(kw.oldvalue) && this.autoInsert){
+                if(kw.evt=='upd' && kw.reason!='autoRow' && widget.emptyRowColumns().indexOf(kw.node.label)>=0){
+                    //autoInsert='tab' adds the new row only on Tab from the last cell (addRowOnTab)
+                    if(!isNullOrBlank(kw.value) && isNullOrBlank(kw.oldvalue) && this.autoInsert && this.autoInsert!='tab'){
                         this.autoInsertHandler();
                     }
                 }
@@ -1385,12 +1386,16 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
             var that = this;
             var wastabbed = genro._lastKeyDown?genro._lastKeyDown.code=='Tab':false;
             var slen = that.storebag().len();
+            //editing starts from the first row only when the grid is entered;
+            //a Tab between two cell editors can bounce the focus out of the grid and back:
+            //neither the blur nor the focus of that bounce must restart the editing
+            var startEditing = focus && ((wastabbed && !this.gnrediting) || slen==0);
             setTimeout(function(){
                 var insertedNode = that.autoInsertHandler();
                 if(insertedNode){
                     that.domNode.focus();//because lost focus after insert
                 }
-                if(wastabbed || slen==0){
+                if(startEditing){
                     that.editBagRow(genro._lastKeyDown && genro._lastKeyDown.shiftKey?-1:0);
                 }
             },1);
@@ -1399,6 +1404,8 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
     },
 
     mixin_autoInsertHandler:function(){},
+
+    mixin_addRowOnTab:function(row){},
 
     mixin_rowBagNodeByIdentifier:function(identifier){
         return this.storebag().getNodeByAttr(this.rowIdentifier(),pkey);
@@ -5117,19 +5124,36 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
     },
 
 
+    mixin_emptyRowColumns:function(){
+        //emptyRowColumns: comma separated columns, a row is empty when all of them are blank
+        //(e.g. 'product_id,description' when rows with a description only are allowed)
+        var emptyRowColumns = this.sourceNode.attr.emptyRowColumns;
+        return emptyRowColumns? emptyRowColumns.split(',').map(function(col){return col.trim();}):[this.masterEditColumn()];
+    },
+
+    mixin_isEmptyRow:function(rowNode){
+        var row = rowNode.getValue();
+        return this.emptyRowColumns().every(function(col){
+            return isNullOrBlank(row.getItem(col));
+        });
+    },
+
     mixin_autoInsertHandler:function(){
         var data = this.storebag();
         var lastidx = data.len()-1;
-        var masterEditColumn = this.masterEditColumn();
+        var that = this;
         var emptyRowCb = function(n){
-            var result = isNullOrBlank(n.getValue().getItem(masterEditColumn));
-            return result;
+            return that.isEmptyRow(n);
         };
-        if(this.isFocused && !(lastidx>=0 && emptyRowCb(data.getNode('#'+lastidx)))){
+        //autoInsert='tab': entering the grid adds a row only when there is none,
+        //the next ones are added by Tab from the last cell of the last row (addRowOnTab)
+        var addOnFocus = this.autoInsert=='tab'? lastidx<0 : !(lastidx>=0 && emptyRowCb(data.getNode('#'+lastidx)));
+        if(this.isFocused && addOnFocus){
             return data.setItem('#id',this.newBagRow(),null,{doTrigger:'autoRow'});
         }
         else if(!this.isFocused && !this.gnrediting){
-            var idxToDel = [lastidx];
+            //only the empty row added at the bottom goes away, never a filled one
+            var idxToDel = (lastidx>=0 && emptyRowCb(data.getNode('#'+lastidx)))? [lastidx]:[];
             if(this.autoDelete){
                 idxToDel = data.getNodes().map(function(n,idx){
                     return emptyRowCb(n)?idx:-1});
@@ -5138,6 +5162,34 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
                 data.popNode('#'+idx,'autoRow');
             });
         }
+    },
+
+    mixin_addRowOnTab:function(row){
+        //autoInsert='tab': Tab from the last editable cell of the last row adds a new row and edits it;
+        //Tab from an empty last row adds nothing, and on blur the empty last row is removed (autoInsertHandler)
+        if(this.autoInsert!='tab'){
+            return;
+        }
+        //row is a visual index: the emptiness check is on the row being edited
+        //(it differs from the last store node while the grid is filtered)
+        var rowNode = this.dataNodeByIndex(row);
+        if(row!=this.rowCount-1 || !rowNode || this.isEmptyRow(rowNode)){
+            return;
+        }
+        var data = this.storebag();
+        var lastidx = data.len()-1;
+        if(this.isEmptyRow(data.getNode('#'+lastidx))){
+            //an empty row hidden by the filter is already at the bottom
+            return;
+        }
+        //always appended at the bottom, as autoInsertHandler does: addBagRow('*') would insert it
+        //after the selected row (Tab through the cells does not move the selection) or where addRowMode says
+        this.resetFilter();
+        var newNode = data.setItem('#id',this.newBagRow(),null,{_position:'>'});
+        this.updateCounterColumn();
+        this.sourceNode.publish('onAddedRows');
+        this.editBagRow(this.absIndex(data.index(newNode.label),true));
+        return newNode;
     },
 
     mixin_toggleLineNumberColumn:function(kw) {

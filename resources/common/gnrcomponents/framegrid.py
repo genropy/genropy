@@ -474,6 +474,17 @@ class FrameGrid(BaseComponent):
                     store_kwargs=True,parentForm=None,
                     table=None,viewResource=None,struct=None,
                     printRows=None,**kwargs):
+        """A frameGrid on a Bag of rows, edited in place.
+
+        :param addrow: True shows the add button; 'auto' hides it and keeps an empty row
+                       at the bottom, added as soon as the grid gets the focus and removed on blur;
+                       'tab' keeps the add button and adds the new row only with Tab from the last
+                       cell of the last row (or entering an empty grid), removing it on blur if left empty
+        :param delrow: True shows the delete button; 'auto' hides it and, with addrow 'auto' or 'tab',
+                       removes on blur every empty row
+        :param grid_emptyRowColumns: with addrow 'auto' or 'tab', the comma separated columns that make
+                       a row empty when all of them are blank (default: the master column),
+                       e.g. 'product_id,description' to keep rows with a description only"""
         if pbl_classes:
             _custclass = kwargs.get('_class','')
             kwargs['_class'] = 'pbl_roundedGroup %s' %_custclass
@@ -489,6 +500,11 @@ class FrameGrid(BaseComponent):
         if addrow=='auto':
             addrow = False
             kwargs['grid_autoInsert'] = True
+        elif addrow=='tab':
+            #like 'auto', but the new row comes only with Tab from the last cell of the last row
+            #(or entering an empty grid), and the add button stays
+            addrow = True
+            kwargs['grid_autoInsert'] = 'tab'
         if delrow=='auto':
             delrow = False
             kwargs['grid_autoDelete'] = True
