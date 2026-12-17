@@ -489,6 +489,11 @@ class FrameGrid(BaseComponent):
         if addrow=='auto':
             addrow = False
             kwargs['grid_autoInsert'] = True
+        elif addrow=='tab':
+            #like 'auto', but the new row comes only with Tab from the last cell of the last row
+            #(or entering an empty grid), and the add button stays
+            addrow = True
+            kwargs['grid_autoInsert'] = 'tab'
         if delrow=='auto':
             delrow = False
             kwargs['grid_autoDelete'] = True
