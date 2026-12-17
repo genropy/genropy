@@ -190,6 +190,12 @@ class BaseSelectionSurface(BaseGnrSqlTest):
         sel.filter()
         assert len(sel) == 11
 
+    def test_remove_drops_the_matching_rows(self):
+        sel = self._make_sel()
+        sel.remove(lambda r: r['year'] == 2005)
+        assert len(sel) == 9
+        assert 2005 not in [r['year'] for r in sel.data]
+
     # --- newRow / insert / append ---
 
     def test_newRow(self):

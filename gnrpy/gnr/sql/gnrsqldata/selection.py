@@ -719,13 +719,8 @@ class SqlSelection(object):
             cb: A callable ``(row) -> bool``.  Rows where *cb* returns
                 ``True`` are removed.
         """
-        # REVIEW(PROBABLE-BUG): `not(cb)` applies the `not` operator to the
-        #   callable itself (not to its result), and always returns ``False``
-        #   because a callable is truthy.  As a consequence,
-        #   ``filter(False, self._data)`` returns an empty list and the method
-        #   wipes ALL data.
-        #   The intent was probably: `filter(lambda r: not cb(r), self._data)`.
-        self._data = list(filter(not(cb), self._data))
+        self._data = [r for r in self._data if not cb(r)]
+        self._keyDict = None
         self.isChangedData = True
 
     def totalize(self, group_by=None, sum=None, collect=None, distinct=None,
