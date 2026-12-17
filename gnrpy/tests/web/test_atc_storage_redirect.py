@@ -30,7 +30,7 @@ class TestAtcStorageRedirect(BaseGnrTest):
         cls.template_id = cls.db.table('adm.htmltemplate').insert(dict(name='atc_redirect'))['id']
         folder = f'adm_htmltemplate/{cls.template_id}'
         cls.nodes = {}
-        for name in ('held.txt', 'orphan.txt', 'legacy.txt'):
+        for name in ('held.txt', 'orphan.txt', 'legacy.txt', 'site.txt'):
             node = cls.site.storageNode(f'home:{folder}/{name}', autocreate=-1)
             with node.open(mode='w') as f:
                 f.write(f'content of {name}')
@@ -43,6 +43,8 @@ class TestAtcStorageRedirect(BaseGnrTest):
                                    description='held'))['id']
         cls.legacy_pkey = tbl.insert(dict(maintable_id=cls.template_id, filepath=f'{folder}/legacy.txt',
                                           description='legacy'))['id']
+        cls.site_pkey = tbl.insert(dict(maintable_id=cls.template_id, filepath=f'site:{folder}/site.txt',
+                                        description='site'))['id']
         cls.db.commit()
 
     @classmethod
@@ -78,6 +80,13 @@ class TestAtcStorageRedirect(BaseGnrTest):
         status, headers, _ = self._get(f'/home:adm_htmltemplate/{self.template_id}/legacy.txt')
         assert status == 307
         assert headers['Location'].endswith(self._endpoint(self.legacy_pkey))
+
+    def test_a_record_with_a_site_path_is_found_too(self):
+        path = f'adm_htmltemplate/{self.template_id}/site.txt'
+        for url in (f'/home:{path}', f'/site:{path}'):
+            status, headers, _ = self._get(url)
+            assert status == 307, url
+            assert headers['Location'].endswith(self._endpoint(self.site_pkey)), url
 
     def test_a_file_no_record_holds_is_not_served(self):
         status, _, body = self._get(f'/home:adm_htmltemplate/{self.template_id}/orphan.txt')

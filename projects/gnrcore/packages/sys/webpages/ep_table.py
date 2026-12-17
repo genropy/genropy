@@ -3,7 +3,6 @@ from urllib.parse import quote
 
 from gnr.lib.gnrheif import HEIF_EXTENSIONS, heif_preview_jpeg, heif_storage_path
 from gnr.sql.gnrsql_exceptions import GnrSqlMissingTable
-from gnr.sql.gnrsqltable import GnrSqlBusinessLogicException
 from gnr.core.gnrstring import templateReplace
 from gnr.core.gnrbag import Bag
 from gnr.web.gnrwebpage import GnrUserNotAllowed
@@ -89,17 +88,6 @@ class GnrCustomWebPage(object):
         if page_item and page_item['user'] == user:
             return page_item
 
-    def _checkRecordReadable(self, tblobj, record):
-        # the fetch by pkey skips the env conditions: the table's loading hook is where a
-        # row-level read rule closes that path, as for a form
-        table_onLoading = getattr(tblobj, 'onLoading', None)
-        if not table_onLoading:
-            return
-        try:
-            table_onLoading(record, False, {}, {})
-        except GnrSqlBusinessLogicException:
-            raise GnrUserNotAllowed
-
     def _get_documentNode(self,tblobj,pkey=None,source=None,version=None,**kwargs):
         if version=='_latest_':
             version = None
@@ -129,7 +117,8 @@ class GnrCustomWebPage(object):
         if readTags is not False:
             #do with permissions
             related_page_item = self._checkUserPermission(readTags,**kwargs)
-        self._checkRecordReadable(tblobj, record)
+        if not tblobj.recordIsLoadable(record):
+            raise GnrUserNotAllowed
         documentNode = None
         clientRecordUpdater = Bag()
         storage_path = (heif_storage_path(documentPath) if source == 'filepath' and hasattr(tblobj, '_atcStorageNode')
