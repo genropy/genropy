@@ -518,8 +518,9 @@ class SqlRecord(object):
         """
         pyColumnsDict = dict([(k,h) for k,h in self.compiled.pyColumns])
         result = dict([(str(k)[3:], self.result[k]) for k in list(self.result.keys())])
-        for k,v in list(result.items()):
-            result[k] =  pyColumnsDict[k](result,field=k) if k in pyColumnsDict else result[k]
+        with self.db.readStoreEnv(self.storename):
+            for k,v in list(result.items()):
+                result[k] =  pyColumnsDict[k](result,field=k) if k in pyColumnsDict else result[k]
         self._decryptRow(result)
         return result
 
@@ -537,9 +538,10 @@ class SqlRecord(object):
         self._loadRecord(result, self.result, self.compiled.resultmap,
                          resolver_one=resolver_one, resolver_many=resolver_many)
         if self.compiled.pyColumns:
-            for field, handler in self.compiled.pyColumns:
-                if handler:
-                    result[field] = handler(result, field=field)
+            with self.db.readStoreEnv(self.storename):
+                for field, handler in self.compiled.pyColumns:
+                    if handler:
+                        result[field] = handler(result, field=field)
         self._decryptRow(result)
 
     def _decryptRow(self, row):

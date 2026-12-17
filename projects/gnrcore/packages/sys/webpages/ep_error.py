@@ -2,7 +2,7 @@
 
 
 class GnrCustomWebPage(object):
-    auth_tags = '_DEV_,admin'
+    auth_main = '_DEV_,admin'
     skip_connection = False
 
     def windowTitle(self):
