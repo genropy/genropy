@@ -1053,7 +1053,8 @@ dojo.declare("gnr.widgets.iframe", gnr.widgets.baseHtml, {
         };
         this.setSrc(newobj, savedAttrs.src);
         dojo.connect(sourceNode,'_onDeleting',function(){
-            newobj.src = null;
+            // null would become the relative url "null", requested from the page dir
+            newobj.src = 'about:blank';
         });
     },
     autoSize:function(iframe){
