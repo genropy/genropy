@@ -121,7 +121,7 @@ class GnrCustomWebPage(object):
                     values='A:Open,O:On hold,S:Shipped')
 
     def test_6_virtual_many(self, pane):
-        """Virtual store with about 40000 rows (glbl.comune five times over): the filter on a large frozen selection"""
+        """Virtual store with about 40000 rows (glbl.comune five times over): Rilevazione is a date added by the applymethod, with values and period"""
         bc = pane.borderContainer(height='450px')
         bc.contentPane(region='center').plainTableHandler(table='glbl.comune', datapath='.comune_many',
                                                           viewResource='ViewColumnFilterMany',

@@ -3,6 +3,8 @@
 # Created by Francesco Porcari on 2011-03-31.
 # Copyright (c) 2011 Softwell. All rights reserved.
 
+import datetime
+
 from gnr.core.gnrdecorator import public_method
 from gnr.web.gnrbaseclasses import BaseComponent
 
@@ -161,7 +163,19 @@ class ViewColumnFilter(BaseComponent):
 
 
 class ViewColumnFilterMany(ViewColumnFilter):
-    """glbl.comune five times over, about 40000 rows: the column filter on a large frozen selection."""
+    """glbl.comune five times over, about 40000 rows: the column filter on a large frozen selection.
+
+    Rilevazione is a date the applymethod adds to the rows: no query column, yet in the frozen selection.
+    """
+
+    def th_struct(self, struct):
+        r = struct.view().rows()
+        r.fieldcell('denominazione', width='100%')
+        r.fieldcell('@sigla_provincia.nome', name='Provincia', width='12em', filterField='sigla_provincia')
+        r.fieldcell('@sigla_provincia.@regione.nome', name='Regione', width='12em',
+                    filterField='@sigla_provincia.regione')
+        r.fieldcell('popolazione_residente', width='9em')
+        r.cell('rilevazione', name='Rilevazione', dtype='D', width='9em', calculated=True, filterField=True)
 
     @public_method
     def th_applymethod(self, selection):
@@ -171,3 +185,6 @@ class ViewColumnFilterMany(ViewColumnFilter):
             for row in rows:
                 selection.append(dict(row, pkey='%s_%i' % (row['pkey'], copy),
                                       denominazione='%s (%i)' % (row['denominazione'], copy)))
+        start = datetime.date(2026, 1, 1)
+        selection.apply(lambda row: dict(
+            rilevazione=start + datetime.timedelta(days=(row['popolazione_residente'] or 0) % 90)))

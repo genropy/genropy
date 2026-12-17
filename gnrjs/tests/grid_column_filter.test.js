@@ -272,13 +272,17 @@ test('a virtual store filters on the server: icon shown, no filter in the browse
 test('a cell computed in the browser has no column to filter on a virtual store', () => {
     const g = createGrid({virtual: true});
     const handler = g.gnr.widgets.NewIncludedView.prototype;
-    const computed = filterCell(g.context, {field: 'margin', field_getter: 'margin', filterField: true, calculated: true});
+    const computed = filterCell(g.context, {field: 'margin', field_getter: 'margin', filterField: true,
+                                            calculated: true, formula: 'total-cost'});
     computed.filterValues = [10];
     g.grid.cellmap.margin = computed;
     assert.ok(!handler.cellHeaderContent(g.grid.sourceNode, computed).includes('gridColumnFilter'));
     assert.deepEqual(Array.from(g.grid.columnFilterCells()), []);
-    const onField = filterCell(g.context, {field: 'margin', field_getter: 'margin', filterField: 'status', calculated: true});
+    const onField = filterCell(g.context, {field: 'margin', field_getter: 'margin', filterField: 'status',
+                                           calculated: true, formula: 'total-cost'});
     assert.ok(handler.cellHeaderContent(g.grid.sourceNode, onField).includes('gridColumnFilter'));
+    const applied = filterCell(g.context, {field: 'rank', field_getter: 'rank', filterField: true, calculated: true});
+    assert.ok(handler.cellHeaderContent(g.grid.sourceNode, applied).includes('gridColumnFilter'));
     const fixed = createGrid();
     const fixedHandler = fixed.gnr.widgets.NewIncludedView.prototype;
     assert.ok(fixedHandler.cellHeaderContent(fixed.grid.sourceNode, computed).includes('gridColumnFilter'));

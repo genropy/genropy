@@ -1972,8 +1972,10 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
     },
 
     columnFilterAllowed:function(sourceNode,cell){
-        // a virtual store is filtered on the server, where a cell computed in the browser has no column
-        return !(cell.filterField===true && (cell.calculated || cell.rowTemplate) && this.columnFilterOnServer(sourceNode));
+        // a virtual store is filtered on the server, where a cell computed in the browser has no column;
+        // a calculated cell with no formula is filled by the applymethod, and is in the frozen selection
+        var inBrowser = cell.formula || cell.rowTemplate || (cell.calculated && cell._customGetter);
+        return !(cell.filterField===true && inBrowser && this.columnFilterOnServer(sourceNode));
     },
 
     columnFilterRowKey:function(cell){
