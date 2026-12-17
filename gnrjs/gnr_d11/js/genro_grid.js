@@ -5128,14 +5128,25 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
         if(this.autoInsert!='tab'){
             return;
         }
-        var data = this.storebag();
-        var lastidx = data.len()-1;
-        if(row!=this.rowCount-1 || (lastidx>=0 && this.isEmptyRow(data.getNode('#'+lastidx)))){
+        //row is a visual index: the emptiness check is on the row being edited
+        //(it differs from the last store node while the grid is filtered)
+        var rowNode = this.dataNodeByIndex(row);
+        if(row!=this.rowCount-1 || !rowNode || this.isEmptyRow(rowNode)){
             return;
         }
-        var newNode = this.addBagRow('#id','*',this.newBagRow());
+        var data = this.storebag();
+        var lastidx = data.len()-1;
+        if(this.isEmptyRow(data.getNode('#'+lastidx))){
+            //an empty row hidden by the filter is already at the bottom
+            return;
+        }
+        //always appended at the bottom, as autoInsertHandler does: addBagRow('*') would insert it
+        //after the selected row (Tab through the cells does not move the selection) or where addRowMode says
+        this.resetFilter();
+        var newNode = data.setItem('#id',this.newBagRow(),null,{_position:'>'});
+        this.updateCounterColumn();
         this.sourceNode.publish('onAddedRows');
-        this.editBagRow(data.index(newNode.label));
+        this.editBagRow(this.absIndex(data.index(newNode.label),true));
         return newNode;
     },
 

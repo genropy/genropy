@@ -439,6 +439,49 @@ test('with autoInsert=tab, Tab from the last cell of a row that is not the last 
     assert.equal(g.store.len(), 2);
 });
 
+test('with autoInsert=tab, Tab from the last cell appends the row at the bottom even with another row selected', async () => {
+    const g = createGrid({kind: 'bag', codes: ['A', 'B', 'C'], selected: 'A', autoInsert: 'tab'});
+    const calls = trackEditBagRow(g);
+    g.grid.newBagRow = () => new g.rows.constructor();
+    const newNode = g.grid.addRowOnTab(2);
+    await g.settled();
+    assert.equal(g.store.len(), 4);
+    assert.equal(g.rows.index(newNode.label), 3);
+    assert.deepEqual(calls, [3]);
+});
+
+test('with autoInsert=tab, Tab from the last cell appends the row at the bottom whatever addRowMode says', async () => {
+    const g = createGrid({kind: 'bag', codes: ['A', 'B'], selected: null, autoInsert: 'tab', attr: {addRowMode: '<'}});
+    const calls = trackEditBagRow(g);
+    g.grid.newBagRow = () => new g.rows.constructor();
+    const newNode = g.grid.addRowOnTab(1);
+    await g.settled();
+    assert.equal(g.rows.index(newNode.label), 2);
+    assert.deepEqual(calls, [2]);
+});
+
+test('with autoInsert=tab on a filtered grid, Tab from an empty last visible row adds no row', async () => {
+    // 'C' is filtered out: the last visible row is the empty one, the last store row is filled
+    const g = createGrid({kind: 'bag', codes: ['A', '', 'C'], selected: null, autoInsert: 'tab', excluded: ['C']});
+    const calls = trackEditBagRow(g);
+    assert.equal(g.grid.rowCount, 2);
+    g.grid.addRowOnTab(1);
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+    assert.deepEqual(calls, []);
+});
+
+test('with autoInsert=tab on a filtered grid, Tab from the last visible row appends the row and edits it', async () => {
+    const g = createGrid({kind: 'bag', codes: ['A', 'B', 'C'], selected: null, autoInsert: 'tab', excluded: ['B']});
+    const calls = trackEditBagRow(g);
+    g.grid.newBagRow = () => new g.rows.constructor();
+    assert.equal(g.grid.rowCount, 2);
+    const newNode = g.grid.addRowOnTab(1);
+    await g.settled();
+    assert.equal(g.rows.index(newNode.label), 3);
+    assert.deepEqual(calls, [g.grid.absIndex(3, true)]);
+});
+
 test('without autoInsert Tab from the last cell adds no row', async () => {
     const g = createGrid({kind: 'bag', codes: ['A', 'B'], selected: null});
     g.grid.addRowOnTab(1);
