@@ -4,7 +4,7 @@ import logging
 
 from gnr.core import gnrlog
 
-VERSION = "26.11.30"
+VERSION = "26.12.17"
 
 gnrlog.init_logging_system()
 logger = logging.getLogger("gnr")
