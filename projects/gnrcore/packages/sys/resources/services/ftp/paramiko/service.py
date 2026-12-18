@@ -47,8 +47,10 @@ class _Connection(object):
             self._sftp.utime(remotepath, (local_stat.st_atime, local_stat.st_mtime))
 
     def close(self):
-        self._sftp.close()
-        self._ssh.close()
+        try:
+            self._sftp.close()
+        finally:
+            self._ssh.close()
 
     def __enter__(self):
         return self
@@ -90,11 +92,16 @@ class Service(SftpService):
         if private_key:
             connect_kwargs['key_filename'] = private_key
 
-        ssh.connect(**connect_kwargs)
-        sftp = ssh.open_sftp()
-
-        if self.root:
-            sftp.chdir(self.root)
+        # closing the SSH client also tears down the transport and any
+        # SFTP channel opened on it, so a single cleanup covers every step
+        try:
+            ssh.connect(**connect_kwargs)
+            sftp = ssh.open_sftp()
+            if self.root:
+                sftp.chdir(self.root)
+        except Exception:
+            ssh.close()
+            raise
 
         return _Connection(sftp, ssh)
 
