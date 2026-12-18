@@ -4030,6 +4030,9 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
     },
     mixin_addBagRow: function(label, pos, newnode, event, nodupField) {
         var label = label || 'r_' + newnode._id;
+        //the selected row in the store, read while the filter still maps the visible index to it
+        var selectedIndex = this.selection.selectedIndex;
+        var curSelRow = selectedIndex>=0? this.absIndex(selectedIndex):-1;
         this.resetSearchFilter();
         var storebag = this.storebag();
         if (nodupField) {
@@ -4050,7 +4053,6 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
             pos = addRowMode;
         }
         if (pos == '*') {
-            var curSelRow = this.absIndex(this.selection.selectedIndex);
             if (curSelRow < 0) {
                 pos = event.shiftKey ? 0 : '>';
             } else {
