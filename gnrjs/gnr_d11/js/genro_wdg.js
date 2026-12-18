@@ -977,7 +977,7 @@ dojo.declare("gnr.GridEditor", null, {
             if(!c){return;}
             if(c.attr.batch_assign){
                 var wdgkw = objectUpdate({lbl:c.attr.original_name,value:'^.'+c.attr.field},c.attr);
-                objectExtract(wdgkw,'selectedSetter,selectedCb');
+                objectExtract(wdgkw,'selectedSetter,selectedGetter,selectedCb');
                 if(c.attr.batch_assign=='delta'){
                     wdgkw.tag = 'textbox';
                     wdgkw.placeholder = 'f(x)';
