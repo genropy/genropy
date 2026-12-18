@@ -5289,19 +5289,10 @@ dojo.declare("gnr.widgets.BaseCombo", gnr.widgets.baseDojo, {
     mixin_selectAllInputText: function() {
         dijit.selectInputText(this.focusNode);
     },
-    mixin__updateSelect: function(item) {
-        //var item=this.lastSelectedItem;
-        var row = item && this.isValid() ? (item.attr || {}) : {};
-        if (this.sourceNode.attr.selectedRecord) {
-            var path = this.sourceNode.attrDatapath('selectedRecord');
-            this.sourceNode.setRelativeData(path, new gnr.GnrBag(row));
-        }
-        if (this.sourceNode.attr.selectedCaption) {
-            var path = this.sourceNode.attrDatapath('selectedCaption');
-            this.sourceNode.setRelativeData(path, row['caption'], null, false, 'selected_');
-        }
+    mixin__selectedTargets: function() {
+        //the selected_* attributes: the column of the item each one reads and the path it writes
         var selattr = objectExtract(this.sourceNode.attr, 'selected_*', true);
-        var val;
+        var targets = [];
         for (var sel in selattr) {
             let lval = selattr[sel].split('=');
             let path;
@@ -5311,7 +5302,47 @@ dojo.declare("gnr.widgets.BaseCombo", gnr.widgets.baseDojo, {
             }else{
                 path = this.sourceNode.attrDatapath('selected_' + sel);
             }
-            if(!path){
+            if(path){
+                targets.push({sel:sel, path:path});
+            }
+        }
+        return targets;
+    },
+    mixin__selectedTargetValue: function(path) {
+        //read as _selectedSetter writes: a grid cell writes the row column named by the last step of path
+        if(this.sourceNode._selectedGetter){
+            return this.sourceNode._selectedGetter(path);
+        }
+        return this.sourceNode.getRelativeData(path);
+    },
+    mixin__hasEmptySelected: function() {
+        var that = this;
+        return this._selectedTargets().some(function(t){
+            return isNullOrBlank(that._selectedTargetValue(t.path));
+        });
+    },
+    mixin__updateSelect: function(item) {
+        //var item=this.lastSelectedItem;
+        var row = item && this.isValid() ? (item.attr || {}) : {};
+        //an unchanged value picked again on blur fills only the selected_ targets still empty
+        var fillEmptyFor = this._fillEmptySelectedFor;
+        this._fillEmptySelectedFor = undefined;
+        var identity = item && this.store && this.store.getIdentity? this.store.getIdentity(item):row._pkey;
+        var fillEmptyOnly = fillEmptyFor!==undefined && !isNullOrBlank(identity) && identity==fillEmptyFor;
+        if (this.sourceNode.attr.selectedRecord) {
+            var path = this.sourceNode.attrDatapath('selectedRecord');
+            this.sourceNode.setRelativeData(path, new gnr.GnrBag(row));
+        }
+        if (this.sourceNode.attr.selectedCaption) {
+            var path = this.sourceNode.attrDatapath('selectedCaption');
+            this.sourceNode.setRelativeData(path, row['caption'], null, false, 'selected_');
+        }
+        var val, sel, path;
+        var targets = this._selectedTargets();
+        for (var i = 0; i < targets.length; i++) {
+            sel = targets[i].sel;
+            path = targets[i].path;
+            if(fillEmptyOnly && !isNullOrBlank(this._selectedTargetValue(path))){
                 continue;
             }
             val = row[sel];
@@ -5658,6 +5689,10 @@ dojo.declare("gnr.widgets.DynamicBaseCombo", gnr.widgets.BaseCombo, {
         if(selectedSetter){
             sourceNode._selectedSetter = funcCreate(selectedSetter,'path,value',sourceNode);
         }
+        var selectedGetter = objectPop(attributes,'selectedGetter');
+        if(selectedGetter){
+            sourceNode._selectedGetter = funcCreate(selectedGetter,'path',sourceNode);
+        }
         if (objectNotEmpty(selectedColumns)) {
             let hiddenColumns = resolverAttrs.hiddenColumns?resolverAttrs.hiddenColumns.split(','):[];
             for (let key in selectedColumns) {
@@ -5768,6 +5803,8 @@ dojo.declare("gnr.widgets.DynamicBaseCombo", gnr.widgets.BaseCombo, {
     
     mixin_onSetValueFromItem: function(item, priorityChange) {
         if (!item.attr.caption) {
+            //the item is not taken: no _updateSelect will consume the request to fill only the empty targets
+            this._fillEmptySelectedFor = undefined;
             return;
         }
         
@@ -6132,8 +6169,15 @@ dojo.declare("gnr.widgets.BaseSelect", null, {
                         if(firstMatch){
                             this.setDisplayedValue(displayedValue,true);
                         }
-                    }else //if(value!=lastValueReported){
-                        {
+                    }else if(value!=this._lastValueReported){
+                        // loose: the value comes from the hidden input as a string, the reported
+                        // identity of a table with an integer pkey is a number
+                        this.setValue(value, true);
+                    }else if(this._hasEmptySelected()){
+                        // an unchanged value is picked again only to fill the selected_ targets still
+                        // empty (a record that came with the key only): the others keep what the user
+                        // changed in them
+                        this._fillEmptySelectedFor = value;
                         this.setValue(value, true);
                     }
                 }
@@ -6163,6 +6207,13 @@ dojo.declare("gnr.widgets.BaseSelect", null, {
                 path = path[path.length-1];
             }
             this.setCellValue(path,value);
+        }
+        colattr.selectedGetter = function(path){
+            if(path.indexOf('.')>=0){
+                path = path.split('.');
+                path = path[path.length-1];
+            }
+            return this.getRelativeData('.'+path);
         }
         colattr.selectedCb = function(item){
             var selectRow = item?objectUpdate({},item.attr):{};

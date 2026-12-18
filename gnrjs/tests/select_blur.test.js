@@ -53,20 +53,28 @@ function createContext() {
     return context;
 }
 
-const PRODUCTS = [{_pkey: 'P1', caption: 'Pencil'}, {_pkey: 'P2', caption: 'Pen'}, {_pkey: 'P3', caption: 'Eraser'}];
+// 42: a table with an integer pkey
+const PRODUCTS = [{_pkey: 'P1', caption: 'Pencil'}, {_pkey: 'P2', caption: 'Pen'}, {_pkey: 'P3', caption: 'Eraser'},
+    {_pkey: 42, caption: 'Ruler'}];
 
 // a select outside any form; a value comes with its caption in the record,
 // as a loaded relation does, so setting it needs no lookup. Only a
 // callBackSelect answers lookups, through its own resolver: a dbSelect's
 // would reach the server
-function createSelect({tag = 'dbSelect', value = null, required = true, firstMatchDisabled = false} = {}) {
+// the hidden <input> dijit keeps the value in: what it is given, it gives back as a string
+function hiddenInput() {
+    let value = '';
+    return {get value() { return value; }, set value(v) { value = v == null ? '' : String(v); }};
+}
+
+function createSelect({tag = 'dbSelect', value = null, required = true, firstMatchDisabled = false, selected = {}} = {}) {
     const context = createContext();
     const {gnr, genro, dijit, dojo} = context;
     const messages = [];
     const data = new gnr.GnrBag();
     data.setItem('entry.product_id', value);
     if (value) {
-        data.setItem('entry.@product_id', null, {caption: 'Pencil'});
+        data.setItem('entry.@product_id', null, {caption: PRODUCTS.find(r => r._pkey === value).caption});
     }
     data.setBackRef();
     Object.assign(genro, {_data: data, getData: p => data.getItem(p), getDataNode: p => data.getNode(p),
@@ -77,7 +85,7 @@ function createSelect({tag = 'dbSelect', value = null, required = true, firstMat
     const main = new gnr.GnrDomSource();
     genro.src = {_main: main, _index: {}, _started: true, nodeBySourceNodeId: id => main.findNodeById(id)};
     main._('div', 'entry', {datapath: 'entry'})._(tag, 'product', {tag, value: '^.product_id',
-        dbtable: 'shop.product', validate_notnull: required, firstMatchDisabled});
+        dbtable: 'shop.product', validate_notnull: required, firstMatchDisabled, ...selected});
     main.setBackRef();
     const field = main.getNode('entry.product');
     field.getLabelWrapper = () => null;
@@ -86,11 +94,14 @@ function createSelect({tag = 'dbSelect', value = null, required = true, firstMat
     const store = new gnr.GnrStoreQuery({searchAttr: 'caption', _parentSourceNode: field});
     store._identifier = '_pkey';
     if (tag === 'callBackSelect') {
-        const callback = kw => ({data: PRODUCTS.filter(r => r.caption.toLowerCase().startsWith(kw._querystring.toLowerCase()))});
+        // a lookup by key comes with _id, a search with _querystring
+        // the key comes from the hidden input, as a string
+        const callback = kw => ({data: PRODUCTS.filter(r => kw._id ? String(r._pkey) === String(kw._id) :
+            r.caption.toLowerCase().startsWith(kw._querystring.toLowerCase()))});
         store.rootDataNode().setResolver(handler.resolver(field, {callback}, {}));
     }
     const widget = Object.assign(Object.create(dijit.form.FilteringSelect.prototype), {
-        gnr: handler, sourceNode: field, textbox: {value: ''}, valueNode: {value: ''}, focusNode: {}, domNode: {className: ''},
+        gnr: handler, sourceNode: field, textbox: {value: ''}, valueNode: hiddenInput(), focusNode: {}, domNode: {className: ''},
         store, searchAttr: 'caption', ignoreCase: true, _onChangeActive: true, value});
     // what dijit postCreate does before genro mixes its patches in
     dijit.form._FormValueWidget.prototype.postCreate.call(widget);
@@ -186,4 +197,64 @@ test('with firstMatchDisabled, text typed and not picked clears the value in one
     s.type('Penc');
     assert.deepEqual(s.changes, ['']);
     assert.equal(s.messages.length, 1);
+});
+
+// a grid cell with selected_ columns (description, price...): Tab through an unchanged value
+// must not pick the item again, or the columns the user changed are overwritten
+test('tabbed through with its value unchanged, the selected_ values are not set again', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.blur();
+    assert.deepEqual(s.changes, []);
+    assert.equal(s.data.getItem('entry.description'), 'Pencil, the blue one');
+    assert.equal(s.data.getItem('entry.product_id'), 'P1');
+    assert.equal(s.widget.textbox.value, 'Pencil');
+});
+
+test('with an integer pkey, tabbed through unchanged, the selected_ values are not set again', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 42, selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Ruler, 30 cm');
+    s.blur();
+    assert.deepEqual(s.changes, []);
+    assert.equal(s.data.getItem('entry.description'), 'Ruler, 30 cm');
+    assert.equal(s.data.getItem('entry.product_id'), 42);
+});
+
+// a record that comes with the key only (an import, a row built in code): Tab through the
+// select still fills the selected_ values, as before
+test('tabbed through with its value unchanged, the selected_ values still empty are filled', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.blur();
+    assert.deepEqual(s.changes, []);
+    assert.equal(s.data.getItem('entry.description'), 'Pencil');
+});
+
+test('tabbed through with its value unchanged, only the empty selected_ values are filled', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1',
+        selected: {selected_caption: '.description', selected__pkey: '.code'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.blur();
+    assert.deepEqual(s.changes, []);
+    assert.equal(s.data.getItem('entry.description'), 'Pencil, the blue one');
+    assert.equal(s.data.getItem('entry.code'), 'P1');
+});
+
+// the fill request is taken by the next _updateSelect; an item without caption is not taken at all,
+// and the request left behind would skip the targets already set at the next pick of the same item
+test('an item without caption drops the request to fill only the empty selected_ values', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.widget._fillEmptySelectedFor = 'P1';
+    s.widget.onSetValueFromItem({attr: {_pkey: 'P1'}}, true);
+    assert.equal(s.widget._fillEmptySelectedFor, undefined);
+    s.widget.onSetValueFromItem({attr: {_pkey: 'P1', caption: 'Pencil'}}, true);
+    assert.equal(s.data.getItem('entry.description'), 'Pencil');
+});
+
+test('typed to another item, the selected_ values follow the new item', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.type('Era');
+    assert.deepEqual(s.changes, ['P3']);
+    assert.equal(s.data.getItem('entry.description'), 'Eraser');
 });
