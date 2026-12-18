@@ -151,6 +151,23 @@ class TestAttachmentEndpointPrint(BaseGnrTest):
         monkeypatch.setattr(self.table, 'onLoading', onLoading, raising=False)
         assert self.site.storageNodeFromUrl(self.url()) is None
 
+    def test_an_onloading_handler_refuses_too(self, printing_user, monkeypatch):
+        def onLoading_readrule(record, newrecord, loadingParameters, recInfo):
+            raise self.table.exception('business_logic', msg='reserved')
+
+        monkeypatch.setattr(self.table, 'onLoading_readrule', onLoading_readrule, raising=False)
+        assert self.site.storageNodeFromUrl(self.url()) is None
+
+    def test_onloading_reads_relations_as_in_the_form(self, printing_user, monkeypatch):
+        seen = []
+
+        def onLoading(record, newrecord, loadingParameters, recInfo):
+            seen.append(record['@maintable_id.name'])
+
+        monkeypatch.setattr(self.table, 'onLoading', onLoading, raising=False)
+        assert self.site.storageNodeFromUrl(self.url()).fullpath == 'site:atc_endpoint_print/logo.png'
+        assert seen == ['atc endpoint print']
+
     def test_read_tags_the_user_lacks(self, printing_user, monkeypatch):
         monkeypatch.setitem(self.table.column('filepath').attributes, 'readTags', 'superadmin')
         assert self.site.storageNodeFromUrl(self.url()) is None
