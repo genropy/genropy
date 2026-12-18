@@ -1574,11 +1574,29 @@ class GnrWebPage(GnrBaseWebPage):
         return arg_dict
 
     def getSentryJs(self, arg_dict):
-        if self.site.config['sentry?js']:
-            arg_dict['sentryjs'] = self.site.config['sentry?js']
+        """Fill ``arg_dict`` with the browser-side Sentry settings.
+
+        The ``sentry`` site config node supports two setups:
+
+        * ``js``: the Sentry-hosted loader script, which bundles the
+          client and its DSN.
+        * ``jsclient`` and ``jsdsn``: the client library url (e.g. from
+          the Sentry CDN) and the DSN, provided separately. This is the
+          setup for Sentry-compatible servers, such as Bugsink, that do
+          not serve a loader script. When ``jsclient`` is set it takes
+          precedence over ``js``.
+        """
+        config = self.site.config
+        sentry_client = config['sentry?jsclient']
+        sentry_loader = None if sentry_client else config['sentry?js']
+        if sentry_client or sentry_loader:
+            arg_dict['sentryjs'] = sentry_loader
+            arg_dict['sentryjs_client'] = sentry_client
+            sentry_dsn = config['sentry?jsdsn']
+            arg_dict['sentry_dsn'] = toJson(sentry_dsn) if sentry_dsn else None
             for ck in ['sample_rate', 'traces_sample_rate', 'profiles_sample_rate',
                        'replays_session_sample_rate', 'replays_on_error_sample_rate']:
-                cv = self.site.config.get(f"sentry?{ck}")
+                cv = config.get(f"sentry?{ck}")
                 if cv is None:
                     cv = "0.0"
                 arg_dict[f'sentry_{ck}'] = cv

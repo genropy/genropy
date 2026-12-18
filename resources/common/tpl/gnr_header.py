@@ -25,11 +25,18 @@ class HeaderTemplate(BasePageTemplate):
             head.child('script', content='', src='/_rsrc/common/pwa/app.js',
                        _type='text/javascript')
 
-        if arg_dict.get('sentryjs'):
+        sentry_client = arg_dict.get('sentryjs_client')
+        sentry_loader = arg_dict.get('sentryjs')
+        if sentry_client or sentry_loader:
             head.child('script', content=self._sentry_init_snippet(arg_dict),
                        _type='text/javascript')
-            head.child('script', content='', src=arg_dict['sentryjs'],
+            head.child('script', content='', src=sentry_client or sentry_loader,
                        crossorigin='anonymous')
+            if sentry_client:
+                # the plain client, unlike the loader, does not call sentryOnLoad
+                head.child('script',
+                           content='if (window.Sentry) { window.sentryOnLoad(); }',
+                           _type='text/javascript')
 
         favicon = arg_dict.get('favicon')
         if favicon:
@@ -91,8 +98,9 @@ class HeaderTemplate(BasePageTemplate):
             "window.sentryOnLoad = function() {\n"
             '  console.log("GENROPY SENTRY SUPPORT INIT");\n'
             "  Sentry.init({\n"
+            "%(sentry_dsn)s"
             "    sampleRate: %(sentry_sample_rate)s,\n"
-            "    traceSampleRate: %(sentry_traces_sample_rate)s,\n"
+            "    tracesSampleRate: %(sentry_traces_sample_rate)s,\n"
             "    profilesSampleRate: %(sentry_profiles_sample_rate)s,\n"
             "    replaysSessionSampleRate: %(sentry_replays_session_sample_rate)s,\n"
             "    replaysOnErrorSampleRate: %(sentry_replays_on_error_sample_rate)s\n"
@@ -115,6 +123,8 @@ class HeaderTemplate(BasePageTemplate):
             "  });\n"
             "};"
         ) % {
+            'sentry_dsn': ('    dsn: %s,\n' % arg_dict['sentry_dsn']
+                           if arg_dict.get('sentry_dsn') else ''),
             'sentry_sample_rate': arg_dict.get('sentry_sample_rate', '0.0'),
             'sentry_traces_sample_rate': arg_dict.get('sentry_traces_sample_rate', '0.0'),
             'sentry_profiles_sample_rate': arg_dict.get('sentry_profiles_sample_rate', '0.0'),
