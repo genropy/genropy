@@ -693,7 +693,7 @@ dojo.declare("gnr.RowEditor", null, {
         this.newrecord = rowNode.attr._newrecord;
         this.rowLabel = rowNode.label;
         rowNode._rowEditor = this;
-        this.grid.currRenderedRowIndex = this.grid.storebag().index(this.rowLabel);
+        this.grid.currRenderedRowIndex = this.renderedRowIndex();
         var data = rowNode.getValue();
         if(data){
             data.clearBackRef();
@@ -703,6 +703,15 @@ dojo.declare("gnr.RowEditor", null, {
             this.inititializeData();
             rowNode.setValue(this.data);
         }
+    },
+
+    renderedRowIndex:function(){
+        //currRenderedRowIndex is a visible index (cellCurrentDatapath reads #ROW through it):
+        //the store index of the row is another row, or none, while the grid is filtered
+        var storeIdx = this.grid.storebag().index(this.rowLabel);
+        var idx = this.grid.absIndex(storeIdx,true);
+        //a row hidden by the filter has no visible index: it keeps the store one, as before
+        return idx>=0? idx:storeIdx;
     },
 
     replaceData:function(newdata,reason){
@@ -739,7 +748,7 @@ dojo.declare("gnr.RowEditor", null, {
         var cellmap = this.grid.cellmap;
         var data = this.data;
         var n,err,v;
-        this.grid.currRenderedRowIndex = this.grid.storebag().index(this.rowLabel);
+        this.grid.currRenderedRowIndex = this.renderedRowIndex();
         for(var k in cellmap){
             var cell = cellmap[k];
             var editpars = cell.edit;
@@ -797,7 +806,7 @@ dojo.declare("gnr.RowEditor", null, {
         return null;
     },
     endEditCell:function(editingInfo){
-        this.grid.currRenderedRowIndex = this.grid.storebag().index(this.rowLabel);
+        this.grid.currRenderedRowIndex = this.renderedRowIndex();
         this.checkNotNull();
         this.gridEditor.updateStatus();
         this.gridEditor.lastEditTs = new Date();
@@ -2621,7 +2630,12 @@ dojo.declare("gnr.GridChangeManager", null, {
         if(rebuildStructure){
             var grid = this.grid;
             this.sourceNode.delayedCall(function(){
-                grid.setStructpath();
+                //the rebuild destroys the cell editor: while a cell is edited it waits for the editing to end
+                grid.sourceNode.watch('rebuildStructure',function(){
+                    return !grid.gnrediting;
+                },function(){
+                    grid.setStructpath();
+                },50);
             },1);
         }
     },
