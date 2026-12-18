@@ -5803,6 +5803,8 @@ dojo.declare("gnr.widgets.DynamicBaseCombo", gnr.widgets.BaseCombo, {
     
     mixin_onSetValueFromItem: function(item, priorityChange) {
         if (!item.attr.caption) {
+            //the item is not taken: no _updateSelect will consume the request to fill only the empty targets
+            this._fillEmptySelectedFor = undefined;
             return;
         }
         

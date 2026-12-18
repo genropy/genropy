@@ -239,6 +239,18 @@ test('tabbed through with its value unchanged, only the empty selected_ values a
     assert.equal(s.data.getItem('entry.code'), 'P1');
 });
 
+// the fill request is taken by the next _updateSelect; an item without caption is not taken at all,
+// and the request left behind would skip the targets already set at the next pick of the same item
+test('an item without caption drops the request to fill only the empty selected_ values', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.widget._fillEmptySelectedFor = 'P1';
+    s.widget.onSetValueFromItem({attr: {_pkey: 'P1'}}, true);
+    assert.equal(s.widget._fillEmptySelectedFor, undefined);
+    s.widget.onSetValueFromItem({attr: {_pkey: 'P1', caption: 'Pencil'}}, true);
+    assert.equal(s.data.getItem('entry.description'), 'Pencil');
+});
+
 test('typed to another item, the selected_ values follow the new item', () => {
     const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
     s.data.setItem('entry.description', 'Pencil, the blue one');
