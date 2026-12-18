@@ -4164,6 +4164,19 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
     patch_doclick: function(e) {
         if (this.gnrediting) {
             dojo.stopEvent(e);
+            if (e.rowIndex>=0 && e.rowIndex!=this.currentEditedRow) {
+                //the blurred editor ends the editing in a timeout: a quick click on another row
+                //comes first, and dropping it would leave the selection on the edited row
+                var that = this;
+                var clickTime = new Date();
+                this.sourceNode.watch('clickAfterEditing',function(){
+                    return !that.gnrediting || (new Date()-clickTime>1000);
+                },function(){
+                    if(!that.gnrediting){
+                        that.doclick(e);
+                    }
+                },10);
+            }
         } else if (this.treeStore() && (e.target.classList.contains('gridTreeExpander') || this.treeStore().isVirtualRow(e.rowIndex))) {
             dojo.stopEvent(e);
             this.treeStore().toggleNode(e.rowIndex);
