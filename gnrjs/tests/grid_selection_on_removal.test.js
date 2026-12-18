@@ -488,3 +488,83 @@ test('without autoInsert Tab from the last cell adds no row', async () => {
     await g.settled();
     assert.equal(g.store.len(), 2);
 });
+
+// a bagGrid filtered by its search box: the box is the frame's '<nodeId>_searchbox' node,
+// its value is the text shown, its currentValue what its controller filters by
+function filterBySearchBox(g, text) {
+    const box = {value: text, currentValue: text, triggered: []};
+    g.genro.nodeById = id => (id == 'g_searchbox' ? {
+        attr: {nodeId: id},
+        setRelativeData(p, v, attributes, fired, reason) {
+            box[p.slice(1)] = v;
+            if (reason !== false) box.triggered.push(p);
+        }
+    } : null);
+    g.grid.filterColumn = 'name';
+    g.grid.filterColumnType = () => 'T';
+    // the text of a store row, as the cells of the name column give it
+    g.grid.getRowText = index => g.rows.getNode('#' + index).getValue().getItem('name') || '';
+    // as patch_updateRowCount does: a filter to rebuild is applied again with currentFilterValue
+    g.grid.updateRowCount = function() {
+        if (this.invalidFilter()) this.applyFilter(true, true);
+        this.rowCount = g.store.len(true);
+    };
+    // a row added reaches the grid as the del of a row does
+    g.rows.subscribe('grid', {del: kw => g.grid.setStorepath(null, kw), ins: kw => g.grid.setStorepath(null, kw)});
+    g.grid.applyFilter(text, null, 'name');
+    return box;
+}
+
+test('with autoInsert=tab, Tab from the last row of a grid filtered by its search box clears the search', async () => {
+    const g = createGrid({kind: 'bag', codes: ['ACQUA 1', 'BAGNO', 'ACQUA 2'], selected: null, autoInsert: 'tab'});
+    trackEditBagRow(g);
+    g.grid.newBagRow = () => new g.rows.constructor();
+    const box = filterBySearchBox(g, 'ACQUA');
+    assert.equal(g.grid.rowCount, 2);
+    g.grid.addRowOnTab(1);
+    await g.settled();
+    assert.equal(g.grid.rowCount, 4);
+    assert.equal(g.grid.currentFilterValue, null);
+    assert.equal(box.value, null);
+    assert.equal(box.currentValue, null);
+    // the controller of currentValue is not run: it would filter again while the new row is edited
+    assert.deepEqual(box.triggered, ['.value']);
+});
+
+test('the empty row added by Tab going away does not bring the search filter back', async () => {
+    const g = createGrid({kind: 'bag', codes: ['ACQUA 1', 'BAGNO', 'ACQUA 2'], selected: null, autoInsert: 'tab'});
+    trackEditBagRow(g);
+    g.grid.newBagRow = () => new g.rows.constructor();
+    filterBySearchBox(g, 'ACQUA');
+    g.grid.addRowOnTab(1);
+    await g.settled();
+    // the focus leaves the grid: autoInsertHandler removes the empty last row
+    Object.assign(g.grid, {isFocused: false, gnrediting: false});
+    g.grid.autoInsertHandler();
+    g.grid.filterToRebuild(true);
+    g.grid.updateRowCount('*');
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+    assert.equal(g.grid.rowCount, 3);
+});
+
+test('the + button on a grid filtered by its search box clears the search too', async () => {
+    const g = createGrid({kind: 'bag', codes: ['ACQUA 1', 'BAGNO', 'ACQUA 2'], selected: null});
+    const box = filterBySearchBox(g, 'ACQUA');
+    g.grid.addBagRow('#id', '*', new g.rows.constructor());
+    await g.settled();
+    assert.equal(g.grid.currentFilterValue, null);
+    assert.equal(box.value, null);
+});
+
+test('a row added to a grid with no search filter leaves the search box alone', async () => {
+    const g = createGrid({kind: 'bag', codes: ['A', 'B'], selected: null, autoInsert: 'tab'});
+    trackEditBagRow(g);
+    g.grid.newBagRow = () => new g.rows.constructor();
+    const box = filterBySearchBox(g, '');
+    box.triggered = [];
+    g.grid.addRowOnTab(1);
+    await g.settled();
+    assert.deepEqual(box.triggered, []);
+    assert.equal(g.store.len(), 3);
+});
