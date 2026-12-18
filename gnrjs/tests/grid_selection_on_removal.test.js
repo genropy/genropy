@@ -557,6 +557,24 @@ test('the + button on a grid filtered by its search box clears the search too', 
     assert.equal(box.value, null);
 });
 
+test('the + button on a grid filtered by its search box adds the row after the selected one', async () => {
+    const g = createGrid({kind: 'bag', codes: ['BAGNO', 'ACQUA 1', 'SAPONE', 'ACQUA 2'], selected: null});
+    filterBySearchBox(g, 'ACQUA');
+    // the first visible row, 'ACQUA 1', is the second of the store
+    g.grid.selection.select(0);
+    const newNode = g.grid.addBagRow('#id', '*', new g.rows.constructor());
+    await g.settled();
+    assert.equal(g.rows.index(newNode.label), 2);
+});
+
+test('the + button on a grid filtered by its search box with no row selected adds the row at the bottom', async () => {
+    const g = createGrid({kind: 'bag', codes: ['BAGNO', 'ACQUA 1', 'SAPONE', 'ACQUA 2'], selected: null});
+    filterBySearchBox(g, 'ACQUA');
+    const newNode = g.grid.addBagRow('#id', '*', new g.rows.constructor());
+    await g.settled();
+    assert.equal(g.rows.index(newNode.label), 4);
+});
+
 test('a row added to a grid with no search filter leaves the search box alone', async () => {
     const g = createGrid({kind: 'bag', codes: ['A', 'B'], selected: null, autoInsert: 'tab'});
     trackEditBagRow(g);
