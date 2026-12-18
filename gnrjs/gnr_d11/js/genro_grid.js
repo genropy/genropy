@@ -2951,6 +2951,30 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
         return this._filtered !==null;
     },
     
+    mixin_resetSearchFilter:function(){
+        //a row added to a grid filtered by its search box drops the filter: the filter value and the
+        //search text go too, or the box shows a filter that is off and the next rebuild of the filter
+        //(as when the empty row added by Tab goes away) hides the rows again
+        this.resetFilter();
+        if(isNullOrBlank(this.currentFilterValue)){
+            return;
+        }
+        this.currentFilterValue = null;
+        genro.dom.setClass(this.domNode,'filteredGrid',false);
+        var attr = this.sourceNode.attr;
+        var searchBoxNode = genro.nodeById((attr.searchCode || attr.frameCode || attr.nodeId)+'_searchbox');
+        if(searchBoxNode){
+            searchBoxNode.setRelativeData('.value',null);
+            //quietly: its controller would apply the empty filter again while the new row is edited
+            searchBoxNode.setRelativeData('.currentValue',null,null,false,false);
+            if(searchBoxNode.domNode){
+                dojo.forEach(searchBoxNode.domNode.querySelectorAll('.activeSearch'),function(n){
+                    genro.dom.removeClass(n,'activeSearch');
+                });
+            }
+        }
+    },
+
     mixin_applyFilter: function(filterValue, rendering, filterColumn) {
         if (filterColumn) {
             this.filterColumn = filterColumn;
@@ -4006,7 +4030,7 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
     },
     mixin_addBagRow: function(label, pos, newnode, event, nodupField) {
         var label = label || 'r_' + newnode._id;
-        this.resetFilter();
+        this.resetSearchFilter();
         var storebag = this.storebag();
         if (nodupField) {
             var nodupValue;
@@ -5184,7 +5208,7 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
         }
         //always appended at the bottom, as autoInsertHandler does: addBagRow('*') would insert it
         //after the selected row (Tab through the cells does not move the selection) or where addRowMode says
-        this.resetFilter();
+        this.resetSearchFilter();
         var newNode = data.setItem('#id',this.newBagRow(),null,{_position:'>'});
         this.updateCounterColumn();
         this.sourceNode.publish('onAddedRows');
