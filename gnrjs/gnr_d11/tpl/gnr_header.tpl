@@ -6,13 +6,16 @@
     <script type="text/javascript" src="/_rsrc/common/pwa/app.js"></script>
 % endif
 
-% if sentryjs:
+% if sentryjs or sentryjs_client:
     <script type="text/javascript">
     window.sentryOnLoad = function() {
 	console.log("GENROPY SENTRY SUPPORT INIT");
 	Sentry.init({
+% if sentry_dsn:
+	    dsn: ${sentry_dsn},
+% endif
 	    sampleRate: ${sentry_sample_rate},
-	    traceSampleRate: ${sentry_traces_sample_rate},
+	    tracesSampleRate: ${sentry_traces_sample_rate},
 	    profilesSampleRate: ${sentry_profiles_sample_rate},
 	    replaysSessionSampleRate: ${sentry_replays_session_sample_rate},
 	    replaysOnErrorSampleRate: ${sentry_replays_on_error_sample_rate},
@@ -40,7 +43,15 @@
 	});
     }
     </script>
+% if sentryjs_client:
+    <script src="${sentryjs_client}" crossorigin="anonymous"></script>
+    <script type="text/javascript">
+    // the plain client, unlike the loader, does not call sentryOnLoad
+    if (window.Sentry) { window.sentryOnLoad(); }
+    </script>
+% else:
     <script src="${sentryjs}" crossorigin="anonymous"></script>
+% endif
 
 % endif
 
