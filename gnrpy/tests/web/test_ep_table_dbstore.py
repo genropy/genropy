@@ -72,10 +72,14 @@ class TestEpTableDbstore(BaseGnrTest):
         with cls.db.tempEnv(storename=STORE):
             cls.store_pkey = cls._attachment('store.txt')
             cls.store_docx_pkey = cls._attachment('store.docx')
+            cls.store_atc_path, cls.store_atc_pkey = cls._default_path_attachment('store_atc.txt')
+        cls.root_atc_path, cls.root_atc_pkey = cls._default_path_attachment('root_atc.txt')
 
     @classmethod
     def teardown_class(cls):
         cls.site.storageNode('home:ep_table_dbstore').delete()
+        for path in (cls.store_atc_path, cls.root_atc_path):
+            cls.site.storageNode(f'home:{path}').delete()
         cls.db.closeConnection()
         super().teardown_class()
 
@@ -89,6 +93,18 @@ class TestEpTableDbstore(BaseGnrTest):
                                      description=filename))['id']
         cls.db.commit()
         return pkey
+
+    @classmethod
+    def _default_path_attachment(cls, filename):
+        template_id = cls.db.table('adm.htmltemplate').insert(dict(name=filename))['id']
+        path = f'adm_htmltemplate/{template_id}/{filename}'
+        node = cls.site.storageNode(f'home:{path}', autocreate=-1)
+        with node.open('w') as f:
+            f.write(f'content of {filename}')
+        pkey = cls.table.insert(dict(maintable_id=template_id, filepath=node.fullpath,
+                                     description=filename))['id']
+        cls.db.commit()
+        return path, pkey
 
     @pytest.fixture(autouse=True)
     def no_login_needed(self, monkeypatch):
@@ -173,3 +189,52 @@ class TestEpTableDbstore(BaseGnrTest):
         finally:
             self.site.currentDomain = self.site.rootDomain
         assert url.startswith(f'{HOST}/{STORE}/sys/ep_table/')
+
+    def _storage(self, url):
+        """status and Location of a storage url, routed as the site routes it"""
+        environ = EnvironBuilder(method='GET', base_url=HOST, path=url).get_environ()
+        request_kwargs = {}
+        router = DbStoreRouter(self.site, url.strip('/').split('/'), request_kwargs, request_path=url)
+        assert router.route()
+        result = {}
+
+        def start_response(status, headers, exc_info=None):
+            result['status'] = int(status.split()[0])
+            result['headers'] = dict(headers)
+
+        try:
+            b''.join(self.site.storageDispatcher(router.path_list, environ, start_response,
+                                                 storageType=self.site.storageType(router.path_list),
+                                                 **request_kwargs))
+        finally:
+            self.db.clearCurrentEnv()
+        return result['status'], result['headers'].get('Location')
+
+    def _atc_endpoint(self, pkey):
+        return f'/sys/ep_table/adm/htmltemplate_atc/{pkey}/get/filepath'
+
+    @pytest.mark.parametrize('prefix', [f'/{STORE}', ''])
+    def test_storage_url_of_an_attachment_in_a_store(self, prefix):
+        status, location = self._storage(f'{prefix}/_storage/home/{self.store_atc_path}')
+        assert status == 307
+        assert location == f'{HOST}/{STORE}{self._atc_endpoint(self.store_atc_pkey)}'
+        assert self._open(location) == b'content of store_atc.txt'
+
+    def test_storage_url_of_an_attachment_in_the_root_store(self):
+        status, location = self._storage(f'/_storage/home/{self.root_atc_path}')
+        assert status == 307
+        assert location == f'{HOST}{self._atc_endpoint(self.root_atc_pkey)}'
+
+    def test_a_store_looks_only_in_itself(self):
+        assert self._storage(f'/{STORE}/_storage/home/{self.root_atc_path}') == (404, None)
+
+    @pytest.mark.parametrize('prefix', [f'/{STORE}', ''])
+    def test_storage_url_of_an_attachment_in_a_domain(self, prefix, monkeypatch):
+        monkeypatch.setitem(self.db.multidb_config, 'multidomain', True)
+        monkeypatch.setitem(self.db.stores_handler.dbstores, STORE, self.db.auxstores[STORE])
+        try:
+            status, location = self._storage(f'{prefix}/_storage/home/{self.store_atc_path}')
+        finally:
+            self.site.currentDomain = self.site.rootDomain
+        assert status == 307
+        assert location == f'{HOST}/{STORE}{self._atc_endpoint(self.store_atc_pkey)}'

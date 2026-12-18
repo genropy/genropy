@@ -50,7 +50,9 @@ class TestHeifAttachments(BaseGnrTest):
         self.page.site = self.site
         self.page.application = self.site.gnrapp
         self.page.connection = SimpleNamespace(loggedUser=None)
-        self.page.response = self.page._response = SimpleNamespace(status_code=200)
+        headers = {}
+        self.page.response = self.page._response = SimpleNamespace(status_code=200, headers=headers,
+                                                                   add_header=headers.__setitem__)
         self.page.getPublicMethod = lambda *args: None
         self.page.setInClientRecord = lambda *args, **kwargs: None
         resources = ROOT / 'projects/gnrcore/packages/sys/resources'

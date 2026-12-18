@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from urllib.parse import quote
+
 from gnr.lib.gnrheif import HEIF_EXTENSIONS, heif_preview_jpeg, heif_storage_path
 from gnr.sql.gnrsql_exceptions import GnrSqlMissingTable
 from gnr.core.gnrstring import templateReplace
@@ -44,6 +46,7 @@ class GnrCustomWebPage(object):
                 return preview
         if self.is_inline_displayable(documentNode) or force_download:
             self.response.content_type = documentNode.mimetype
+            self.response.add_header('Content-Disposition', self._contentDisposition(documentNode, force_download))
             if self.response.content_type == 'application/pdf' and documentNode.watermark:
                 pdfService = self.site.getService('pdf')
                 return pdfService.watermarkedPDF([documentNode],watermark=documentNode.watermark,watermark_align='center')
@@ -59,6 +62,13 @@ class GnrCustomWebPage(object):
                 tpl,{'download_url':download_url}
             )
 
+
+    def _contentDisposition(self, documentNode, force_download=False):
+        # without it a viewer names the document after the url's last segment, the source column
+        basename = documentNode.basename
+        fallback = basename.encode('ascii', 'replace').decode().replace('"', '_')
+        disposition = 'attachment' if force_download else 'inline'
+        return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(basename)}"
 
     def _notLoggedPage(self):
         # a saved link opened without a live session: say why and point to the login
@@ -107,6 +117,8 @@ class GnrCustomWebPage(object):
         if readTags is not False:
             #do with permissions
             related_page_item = self._checkUserPermission(readTags,**kwargs)
+        if not tblobj.recordIsLoadable(record):
+            raise GnrUserNotAllowed
         documentNode = None
         clientRecordUpdater = Bag()
         storage_path = (heif_storage_path(documentPath) if source == 'filepath' and hasattr(tblobj, '_atcStorageNode')

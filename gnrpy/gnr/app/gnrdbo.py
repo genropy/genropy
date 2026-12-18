@@ -1987,19 +1987,25 @@ class AttachmentTable(GnrDboTable):
         tbl.pyColumn('missing_file',name_long='Missing file',dtype='B')
         tbl.pyColumn('full_external_url',name_long='Full external url')
 
-    def atc_exposeEndpointUrl(self):
+    def atc_endpointConfigured(self):
         """True unless the table (endpoint_url), the env or the main package
         (atc_endpoint_url) turns it off: the endpoint checks the user and the
-        record's permissions, a storage url only the storage name. The pdf
-        viewer and mobile pages need the endpoint whatever is set."""
+        record's permissions, a storage url only the storage name. When True the
+        attachments are private: the site does not serve their files by storage url."""
         site = self.db.application.site
         result = self.attributes.get('endpoint_url')
         if result is None:
             result = self.db.currentEnv.get('atc_endpoint_url')
         if result is None:
             result = site.gnrapp.packages[site.mainpackage].attributes.get('atc_endpoint_url')
-        if result is None or boolean(result):
+        return result is None or boolean(result)
+
+    def atc_exposeEndpointUrl(self):
+        """The endpoint url when configured (atc_endpointConfigured); the pdf
+        viewer and mobile pages need it whatever is set."""
+        if self.atc_endpointConfigured():
             return True
+        site = self.db.application.site
         jsPdfViewerPref = self.db.application.getPreference('jsPdfViewer', pkg='sys')
         return bool(jsPdfViewerPref or (site.currentPage and site.currentPage.isMobile))
 

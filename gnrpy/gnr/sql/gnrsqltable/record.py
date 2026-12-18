@@ -36,6 +36,7 @@ from gnr.core import gnrstring
 from gnr.core.gnrbag import Bag
 from gnr.sql._typing import SqlTableBaseMixin
 from gnr.sql.gnrsqldata import SqlRecord
+from gnr.sql.gnrsqltable import GnrSqlBusinessLogicException
 
 
 class RecordMixin(SqlTableBaseMixin):
@@ -342,6 +343,19 @@ class RecordMixin(SqlTableBaseMixin):
             return record.output(mode)
         else:
             return record
+
+    def recordIsLoadable(self, record) -> bool:
+        """False when the table's ``onLoading`` refuses *record*, as it refuses to
+        open it in a form. A fetch by pkey skips env conditions and partitions:
+        ``onLoading`` is where a row-level read rule closes that path too."""
+        onLoading = getattr(self, 'onLoading', None)
+        if onLoading is None:
+            return True
+        try:
+            onLoading(record, False, {}, {})
+        except GnrSqlBusinessLogicException:
+            return False
+        return True
 
     def recordAs(self, record, mode='bag', virtual_columns=None,
                  ignoreMissing=True):

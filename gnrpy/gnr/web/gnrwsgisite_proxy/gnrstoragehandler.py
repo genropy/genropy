@@ -318,6 +318,16 @@ class BaseStorageHandler:
                 return True
         return False
 
+    def homeRelativePath(self, node):
+        """The path of node inside the home storage, whatever storage name reaches
+        it (site, _storage/home, a volume on the same folder); None outside home"""
+        home = self.storage('home')
+        home_root = self._storageLocation(home, getattr(home, 'base_path', None))
+        node_location = self._storageLocation(node.service, node.internal_path)
+        if home_root is None or not self._locationContains(home_root, node_location):
+            return None
+        return node_location[1][len(home_root[1]):].strip('/')
+
     def _storageLocation(self, service, path):
         """(location_identifier, path) of a path of a service, None for a service
         with no location of its own (symbolic, unconfigured)"""
