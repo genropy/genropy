@@ -2621,7 +2621,12 @@ dojo.declare("gnr.GridChangeManager", null, {
         if(rebuildStructure){
             var grid = this.grid;
             this.sourceNode.delayedCall(function(){
-                grid.setStructpath();
+                //the rebuild destroys the cell editor: while a cell is edited it waits for the editing to end
+                grid.sourceNode.watch('rebuildStructure',function(){
+                    return !grid.gnrediting;
+                },function(){
+                    grid.setStructpath();
+                },50);
             },1);
         }
     },
