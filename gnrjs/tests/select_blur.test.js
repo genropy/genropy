@@ -59,7 +59,7 @@ const PRODUCTS = [{_pkey: 'P1', caption: 'Pencil'}, {_pkey: 'P2', caption: 'Pen'
 // as a loaded relation does, so setting it needs no lookup. Only a
 // callBackSelect answers lookups, through its own resolver: a dbSelect's
 // would reach the server
-function createSelect({tag = 'dbSelect', value = null, required = true, firstMatchDisabled = false} = {}) {
+function createSelect({tag = 'dbSelect', value = null, required = true, firstMatchDisabled = false, selected = {}} = {}) {
     const context = createContext();
     const {gnr, genro, dijit, dojo} = context;
     const messages = [];
@@ -77,7 +77,7 @@ function createSelect({tag = 'dbSelect', value = null, required = true, firstMat
     const main = new gnr.GnrDomSource();
     genro.src = {_main: main, _index: {}, _started: true, nodeBySourceNodeId: id => main.findNodeById(id)};
     main._('div', 'entry', {datapath: 'entry'})._(tag, 'product', {tag, value: '^.product_id',
-        dbtable: 'shop.product', validate_notnull: required, firstMatchDisabled});
+        dbtable: 'shop.product', validate_notnull: required, firstMatchDisabled, ...selected});
     main.setBackRef();
     const field = main.getNode('entry.product');
     field.getLabelWrapper = () => null;
@@ -86,7 +86,9 @@ function createSelect({tag = 'dbSelect', value = null, required = true, firstMat
     const store = new gnr.GnrStoreQuery({searchAttr: 'caption', _parentSourceNode: field});
     store._identifier = '_pkey';
     if (tag === 'callBackSelect') {
-        const callback = kw => ({data: PRODUCTS.filter(r => r.caption.toLowerCase().startsWith(kw._querystring.toLowerCase()))});
+        // a lookup by key comes with _id, a search with _querystring
+        const callback = kw => ({data: PRODUCTS.filter(r => kw._id ? r._pkey === kw._id :
+            r.caption.toLowerCase().startsWith(kw._querystring.toLowerCase()))});
         store.rootDataNode().setResolver(handler.resolver(field, {callback}, {}));
     }
     const widget = Object.assign(Object.create(dijit.form.FilteringSelect.prototype), {
@@ -186,4 +188,24 @@ test('with firstMatchDisabled, text typed and not picked clears the value in one
     s.type('Penc');
     assert.deepEqual(s.changes, ['']);
     assert.equal(s.messages.length, 1);
+});
+
+// a grid cell with selected_ columns (description, price...): Tab through an unchanged value
+// must not pick the item again, or the columns the user changed are overwritten
+test('tabbed through with its value unchanged, the selected_ values are not set again', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.blur();
+    assert.deepEqual(s.changes, []);
+    assert.equal(s.data.getItem('entry.description'), 'Pencil, the blue one');
+    assert.equal(s.data.getItem('entry.product_id'), 'P1');
+    assert.equal(s.widget.textbox.value, 'Pencil');
+});
+
+test('typed to another item, the selected_ values follow the new item', () => {
+    const s = createSelect({tag: 'callBackSelect', value: 'P1', selected: {selected_caption: '.description'}});
+    s.data.setItem('entry.description', 'Pencil, the blue one');
+    s.type('Era');
+    assert.deepEqual(s.changes, ['P3']);
+    assert.equal(s.data.getItem('entry.description'), 'Eraser');
 });

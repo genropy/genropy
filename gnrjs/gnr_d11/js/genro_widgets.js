@@ -6132,8 +6132,9 @@ dojo.declare("gnr.widgets.BaseSelect", null, {
                         if(firstMatch){
                             this.setDisplayedValue(displayedValue,true);
                         }
-                    }else //if(value!=lastValueReported){
-                        {
+                    }else if(value!==this._lastValueReported){
+                        // an unchanged value is not picked again: its selected_ values would be
+                        // set again over what the user changed in them since
                         this.setValue(value, true);
                     }
                 }
