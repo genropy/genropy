@@ -1,4 +1,8 @@
-"""The instance configuration owns the HTTP transport bootstrap option."""
+"""The instance configuration owns the HTTP transport bootstrap option.
+
+Without the tag the transport is ``fetch``; any other value (``disabled``)
+keeps the Dojo XHR transport.
+"""
 
 import json
 from types import MethodType, SimpleNamespace
@@ -42,8 +46,9 @@ def test_transport_bootstrap_uses_instance_configuration(transport):
         get_css_path=lambda: ([], {}))
     page.gnrjs_imports = MethodType(GnrWebPage.gnrjs_imports, page)
 
+    expected = transport or 'fetch'
     # Request arguments must neither enable nor disable the instance switch.
-    supplied = 'disabled' if transport == 'fetch' else 'fetch'
+    supplied = 'disabled' if expected == 'fetch' else 'fetch'
     result = GnrWebPage.build_arg_dict(page, dojoXhrPatch=supplied)
     start_args = json.loads(result['startArgs'])
-    assert start_args['dojoXhrPatch'] == (transport or '')
+    assert start_args['dojoXhrPatch'] == expected
