@@ -6,7 +6,21 @@ GenroPy is a web framework for line-of-business applications in Python and Javas
 Installation
 ============
 
-inside the folder **gnrpy** you can execute 2 different installation:
+GenroPy uses `genro_toolbox.mixins` for class and instance composition.
+Applications continue to import mixins from `gnr.core.gnrlang` and hooks from
+`gnr.core.gnrdecorator`. GenroPy resolves resource addresses through its own
+module cache, including nested page dependencies.
+
+When developing against an unreleased Toolbox checkout, install it in the
+same virtual environment as GenroPy. Run these commands from `gnrpy` and
+substitute the local path to the checkout containing the mixins package.
+
+```sh
+python -m pip install -e /path/to/genro-toolbox -e .
+python -c "from genro_toolbox import mixins"
+```
+
+Inside the folder **gnrpy** you can execute 2 different installation:
 
 	sudo pip install .
 	
