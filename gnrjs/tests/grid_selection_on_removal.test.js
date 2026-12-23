@@ -491,6 +491,133 @@ test('without autoInsert Tab from the last cell adds no row', async () => {
 
 // a bagGrid filtered by its search box: the box is the frame's '<nodeId>_searchbox' node,
 // its value is the text shown, its currentValue what its controller filters by
+// the same empty-row checks on both stores: a bagGrid keeps the row values in a Bag (ValuesBagRows),
+// a TableHandler grid in the node attributes, with a null node value (Selection)
+function setCol(g, kind, idx, col, value) {
+    const node = g.rows.getNode('#' + idx);
+    if (kind == 'bag') {
+        node.getValue().setItem(col, value);
+    } else {
+        node.attr[col] = value;
+    }
+}
+
+function createFilledGrid(kind, codes, opts = {}) {
+    const g = createGrid({kind, codes, selected: null, ...opts});
+    if (kind == 'db') {
+        // in a db grid the master column is a row attribute: filled for the rows with a code
+        g.rows.getNodes().forEach(n => { if (n.attr._pkey) n.attr.name = n.attr._pkey; });
+    }
+    g.grid.newBagRow = () => (kind == 'bag' ? new g.rows.constructor() : null);
+    return g;
+}
+
+for (const kind of ['bag', 'db']) {
+    const label = kind == 'bag' ? 'bagGrid' : 'th grid';
+
+    test(`${label}: isEmptyRow tells a filled row from an empty one`, () => {
+        const g = createFilledGrid(kind, ['A', ''], {autoInsert: 'tab'});
+        assert.equal(g.grid.isEmptyRow(g.rows.getNode('#0')), false);
+        assert.equal(g.grid.isEmptyRow(g.rows.getNode('#1')), true);
+    });
+
+    test(`${label}: a blank string in the master column is empty`, () => {
+        const g = createFilledGrid(kind, ['A', ''], {autoInsert: 'tab'});
+        setCol(g, kind, 1, 'name', '');
+        assert.equal(g.grid.isEmptyRow(g.rows.getNode('#1')), true);
+    });
+
+    test(`${label}: an autoInsert=tab blur keeps a filled last row`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B', 'C'], {autoInsert: 'tab'});
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 3);
+    });
+
+    test(`${label}: an autoInsert=tab blur removes a last row left empty`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B', ''], {autoInsert: 'tab'});
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+    });
+
+    test(`${label}: a blur removes a last row filled only outside the master column`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B', ''], {autoInsert: 'tab'});
+        setCol(g, kind, 2, 'note', 'only a note');
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+    });
+
+    test(`${label}: with emptyRowColumns a blur keeps a last row filled in any of them`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B', ''], {autoInsert: 'tab', attr: {emptyRowColumns: 'name,note'}});
+        setCol(g, kind, 2, 'note', 'only a note');
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 3);
+    });
+
+    test(`${label}: with emptyRowColumns a blur removes a last row blank in all of them`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B', ''], {autoInsert: 'tab', attr: {emptyRowColumns: 'name,note'}});
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+    });
+
+    test(`${label}: with plain autoInsert a blur removes the empty last row and keeps the filled ones`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B', ''], {autoInsert: true});
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+    });
+
+    test(`${label}: focusing an autoInsert=tab grid with filled rows adds no row`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B'], {autoInsert: 'tab'});
+        trackEditBagRow(g);
+        g.genro._lastKeyDown = null;
+        g.grid.changedFocus(true);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+    });
+
+    test(`${label}: Tab from the last cell of a filled last row adds a row and edits it`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B'], {autoInsert: 'tab'});
+        const calls = trackEditBagRow(g);
+        g.grid.addRowOnTab(1);
+        await g.settled();
+        assert.equal(g.store.len(), 3);
+        assert.deepEqual(calls, [2]);
+    });
+
+    test(`${label}: Tab from the last cell of an empty last row adds no row`, async () => {
+        const g = createFilledGrid(kind, ['A', ''], {autoInsert: 'tab'});
+        const calls = trackEditBagRow(g);
+        g.grid.addRowOnTab(1);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+        assert.deepEqual(calls, []);
+    });
+
+    test(`${label}: the row added by Tab and left empty goes away on blur`, async () => {
+        const g = createFilledGrid(kind, ['A', 'B'], {autoInsert: 'tab'});
+        trackEditBagRow(g);
+        g.grid.addRowOnTab(1);
+        await g.settled();
+        assert.equal(g.store.len(), 3);
+        g.grid.changedFocus(false);
+        await g.settled();
+        assert.equal(g.store.len(), 2);
+    });
+}
+
+test('bagGrid: a row whose only filled column holds a Bag is not empty', () => {
+    const g = createFilledGrid('bag', ['A', ''], {autoInsert: 'tab', attr: {emptyRowColumns: 'name,details'}});
+    const details = new g.rows.constructor();
+    details.setItem('size', 'XL');
+    setCol(g, 'bag', 1, 'details', details);
+    assert.equal(g.grid.isEmptyRow(g.rows.getNode('#1')), false);
+});
+
 function filterBySearchBox(g, text) {
     const box = {value: text, currentValue: text, triggered: []};
     g.genro.nodeById = id => (id == 'g_searchbox' ? {
