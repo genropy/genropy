@@ -5171,9 +5171,11 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
     },
 
     mixin_isEmptyRow:function(rowNode){
-        var row = rowNode.getValue();
+        //rowFromBagNode reads both stores: the values in a Bag (bagGrid) or in the node attributes
+        //(TableHandler grids); with bagFields a column holding a Bag still counts as filled
+        var row = this.rowFromBagNode(rowNode,true);
         return this.emptyRowColumns().every(function(col){
-            return isNullOrBlank(row.getItem(col));
+            return isNullOrBlank(row[col]);
         });
     },
 
