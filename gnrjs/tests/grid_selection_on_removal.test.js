@@ -502,13 +502,22 @@ function setCol(g, kind, idx, col, value) {
     }
 }
 
+// in a db grid the master column is a row attribute, filled for the rows with a code; a row without
+// a code is one added and not saved yet (_newrecord). In a db grid (no grid editor in the fixture) new
+// rows come from the real newBagRow, which marks them _newrecord; in a bagGrid a new row is a Bag
 function createFilledGrid(kind, codes, opts = {}) {
     const g = createGrid({kind, codes, selected: null, ...opts});
     if (kind == 'db') {
-        // in a db grid the master column is a row attribute: filled for the rows with a code
-        g.rows.getNodes().forEach(n => { if (n.attr._pkey) n.attr.name = n.attr._pkey; });
+        g.rows.getNodes().forEach(n => {
+            if (n.attr._pkey) {
+                n.attr.name = n.attr._pkey;
+            } else {
+                n.attr._newrecord = true;
+            }
+        });
+    } else {
+        g.grid.newBagRow = () => new g.rows.constructor();
     }
-    g.grid.newBagRow = () => (kind == 'bag' ? new g.rows.constructor() : null);
     return g;
 }
 
@@ -615,6 +624,86 @@ test('bagGrid: a row whose only filled column holds a Bag is not empty', () => {
     const details = new g.rows.constructor();
     details.setItem('size', 'XL');
     setCol(g, 'bag', 1, 'details', details);
+    assert.equal(g.grid.isEmptyRow(g.rows.getNode('#1')), false);
+});
+
+// a grid with no column to check: no masterColumn and no visible editable cell
+function withoutMasterColumn(g) {
+    g.grid.sourceNode.attr.masterColumn = null;
+    g.grid.getColumnInfo = () => new g.rows.constructor();
+}
+
+test('bagGrid: with the master column as store identifier an empty last row is removed on blur', async () => {
+    const g = createFilledGrid('bag', ['A', 'B', ''], {autoInsert: 'tab'});
+    g.store.identifier = 'name';
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 2);
+});
+
+test('bagGrid: with no column to check a filled last row stays on blur', async () => {
+    const g = createFilledGrid('bag', ['A', 'B', 'C'], {autoInsert: 'tab'});
+    withoutMasterColumn(g);
+    assert.equal(g.grid.isEmptyRow(g.rows.getNode('#2')), false);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+});
+
+test('bagGrid: a path in emptyRowColumns is read through the row Bag', async () => {
+    const g = createFilledGrid('bag', ['A', 'B', ''], {autoInsert: 'tab', attr: {emptyRowColumns: 'name,details.size'}});
+    const details = new g.rows.constructor();
+    details.setItem('size', 'XL');
+    setCol(g, 'bag', 2, 'details', details);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+    g.rows.getNode('#2').getValue().setItem('details.size', null);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 2);
+});
+
+test('th grid: with no column to check a filled new last row stays on blur', async () => {
+    const g = createFilledGrid('db', ['A', 'B', ''], {autoInsert: 'tab'});
+    withoutMasterColumn(g);
+    setCol(g, 'db', 2, 'name', 'C');
+    assert.equal(g.grid.isEmptyRow(g.rows.getNode('#2')), false);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+});
+
+test('th grid: a saved last row with a blank master column stays on blur', async () => {
+    const g = createFilledGrid('db', ['A', 'B', 'C'], {autoInsert: 'tab'});
+    setCol(g, 'db', 2, 'name', null);
+    assert.equal(g.grid.isEmptyRow(g.rows.getNode('#2')), true);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+});
+
+// a row being edited in a TableHandler grid has a Bag value holding only the grid cells:
+// the check reads the attributes, and a saved row keeps its pending change
+test('th grid: a saved last row with a blank master column and a pending edit stays on blur, with its edit', async () => {
+    const g = createFilledGrid('db', ['A', 'B', 'C'], {autoInsert: 'tab'});
+    setCol(g, 'db', 2, 'name', null);
+    const node = g.rows.getNode('#2');
+    const edited = new g.rows.constructor();
+    edited.setItem('note', 'changed', {_loadedValue: 'old'});
+    node.setValue(edited, false);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.equal(g.store.len(), 3);
+    assert.equal(g.rows.getNode('#2'), node);
+    assert.equal(node.getValue().getItem('note'), 'changed');
+});
+
+test('th grid: a row being edited is read from its attributes, not from the Bag of its grid cells', () => {
+    const g = createFilledGrid('db', ['A', 'B'], {autoInsert: 'tab'});
+    const edited = new g.rows.constructor();
+    edited.setItem('note', 'changed');
+    g.rows.getNode('#1').setValue(edited, false);
     assert.equal(g.grid.isEmptyRow(g.rows.getNode('#1')), false);
 });
 
