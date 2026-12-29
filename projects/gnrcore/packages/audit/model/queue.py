@@ -18,3 +18,8 @@ class Table(object):
         tbl.column('data', dtype='jsonb', name_long='!!Data', variant='masked', variant_masked_mode='text')
         tbl.column('old_full', dtype='jsonb', name_long='!!Record before the first change', variant='masked', variant_masked_mode='text')
         tbl.index('tbl,record_pkey')
+
+    def onLoading(self, record, newrecord, loadingParameters, recInfo):
+        """The table holds the changes of every audited record: no page loads it."""
+        if self.db.currentPage:
+            raise self.exception('business_logic', msg='!![en]You are not allowed to read this record')

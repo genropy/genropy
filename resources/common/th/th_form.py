@@ -417,12 +417,12 @@ class TableHandlerForm(BaseComponent):
         pane.docHelpButton(f"table:{pane.getInheritedAttributes()['table']}:")
 
     @struct_method          
-    def th_slotbar_form_audit(self,pane,**kwargs):
+    def th_slotbar_form_audit(self,pane,form_audit=None,frameCode=None,**kwargs):
         inattr = pane.getInheritedAttributes()
         th_root = inattr['th_root']
         if self.db.table(inattr['table']).attributes.get('audit') == 'external':
             self.mixinComponent('audit_components:AuditHistory')
-            pane.historyPalette(paletteCode='%s_recordHistory' %th_root)
+            pane.historyPalette(paletteCode='%s_recordHistory' %th_root,**kwargs)
             return
         pane.paletteGrid(paletteCode='%s_recordHistory' %th_root,
                         title='!!Record History',

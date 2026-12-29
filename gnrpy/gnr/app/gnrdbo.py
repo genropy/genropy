@@ -1810,6 +1810,26 @@ class GnrDboTable(TableBase):
         """TODO"""
         return self.attributes.get('multidb')
 
+    def historyReadablePkeys(self, pkeys):
+        """The records among *pkeys* whose content the current user may read in the audit history.
+
+        The history follows the record: it shows the content of the records that a
+        selection gives the user, under the partition and the env conditions of the
+        table, and that the ``onLoading`` hooks accept (``recordIsLoadable``). A
+        deleted record cannot be asked to either of them: its content is shown only
+        when the table has no such rule. Override it to give a table its own rule.
+
+        :param pkeys: the pkeys of the records, deleted ones included
+        :returns: the set of the readable ones
+        """
+        pkeys = set(pkeys)
+        env_conditions = dictExtract(self.db.currentEnv, 'env_%s_condition_' % self.fullname.replace('.', '_'))
+        loading_hooks = [k for k in dir(self) if k == 'onLoading' or k.startswith('onLoading_')]
+        if not pkeys or not (self.partitionParameters or env_conditions or loading_hooks):
+            return pkeys
+        rows = self.query(columns='$%s' % self.pkey, where='$%s IN :pkeys' % self.pkey, pkeys=list(pkeys),
+                          excludeLogicalDeleted=False, excludeDraft=False, subtable='*').fetch()
+        return set(row[self.pkey] for row in rows if self.recordIsLoadable(row))
 
     def populateFromMasterDb(self,master_db=None,from_table=None,**kwargs):
         logger.info('Populating %s from %s',

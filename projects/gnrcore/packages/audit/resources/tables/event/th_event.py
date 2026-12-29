@@ -7,7 +7,47 @@ from gnr.web.gnrbaseclasses import BaseComponent
 from gnr.core.gnrdecorator import public_method
 
 
-class View(BaseComponent):
+COLUMNS = ('$event_id,$queue_id,$txid,$ts,$tbl,$record_pkey,$op,$version,$expected_version,'
+           '$username,$data')
+
+
+class EventSelection(BaseComponent):
+
+    @public_method
+    def th_selectmethod(self, countOnly=False, **kwargs):
+        """The events, with the caption and the changed fields of the records the user may read
+        only. The columns are not the caller's: ``data`` is needed here and never reaches the client."""
+        audit = self.application.packages['audit']
+        if not audit.historyAllowed(self.userTags):
+            raise self.exception('user_not_allowed', method='th_selectmethod')
+        kwargs['columns'] = COLUMNS
+        with audit.historyOpened():
+            selection = self.app._default_getSelection(countOnly=countOnly, **kwargs)
+            if not countOnly:
+                self.audit_readableSelection(selection)
+        return selection
+
+    def audit_readableSelection(self, selection):
+        eventtbl = self.db.table('audit.event')
+        pkeys = {}
+        for row in selection.data:
+            pkeys.setdefault(row['tbl'], set()).add(row['record_pkey'])
+        readable = {tbl: eventtbl.readablePkeys(tbl, keys) for tbl, keys in pkeys.items()}
+        captions = {tbl: eventtbl.recordCaptions(tbl, keys) for tbl, keys in readable.items()}
+        hidden = {tbl: eventtbl.displayHiddenColumns(tbl) for tbl in pkeys}
+        reserved = self._('!![en](reserved)')
+
+        def cb(row):
+            tbl, pkey = row['tbl'], row['record_pkey']
+            if pkey not in readable[tbl]:
+                return dict(caption=reserved, changes='', data=None)
+            paths = eventtbl.changedPaths(tbl, row['data'], hidden=hidden[tbl]) if row['op'] == 'U' else []
+            return dict(caption=captions[tbl].get(pkey) or pkey, data=None,
+                        changes=', '.join(eventtbl.pathLabel(tbl, path) for path in paths))
+        selection.apply(cb)
+
+
+class View(EventSelection):
 
     def th_struct(self, struct):
         r = struct.view().rows()
@@ -47,20 +87,18 @@ class Form(BaseComponent):
         return dict(dialog_height='400px', dialog_width='600px', readOnly=True)
 
 
-class ViewTableHistory(BaseComponent):
+class ViewTableHistory(EventSelection):
     """The events of one table, in the table history palette."""
-
-    def th_hiddencolumns(self):
-        return '$tbl,$record_pkey,$data'
 
     def th_struct(self, struct):
         r = struct.view().rows()
-        r.fieldcell('version', name='V', width='3em')
+        r.fieldcell('version', name='V', width='2em')
         r.fieldcell('ts', name='!![en]Date', width='9em', filterField=True)
-        r.fieldcell('op', name='!![en]Event', width='4em', values='I:INS,U:UPD,D:DEL,A:---', filterField=True)
+        r.fieldcell('op', name='!![en]Event', width='7em', filterField=True,
+                    values='I:[!![en]Inserted],U:[!![en]Modified],D:[!![en]Deleted],A:[!![en]Initial state]')
         r.cell('caption', name='!![en]Record', width='12em', calculated=True, filterField=True)
-        r.fieldcell('username', name='!![en]User', width='8em', filterField=True)
-        r.cell('changes', name='!![en]Changes', width='12em', calculated=True,
+        r.fieldcell('username', name='!![en]User', width='7em', filterField=True)
+        r.cell('changes', name='!![en]Changed fields', width='12em', calculated=True,
                filterField=True, filterField_aggr=', ')
 
     def th_order(self):
@@ -71,10 +109,10 @@ class ViewTableHistory(BaseComponent):
 
     def th_sections_event(self):
         return [dict(code='all', caption='!![en]All'),
-                dict(code='ins', caption='INS', condition="$op='I'"),
-                dict(code='upd', caption='UPD', condition="$op='U'"),
-                dict(code='del', caption='DEL', condition="$op='D'"),
-                dict(code='ini', caption='---', condition="$op='A'")]
+                dict(code='ins', caption='!![en]Inserted', condition="$op='I'"),
+                dict(code='upd', caption='!![en]Modified', condition="$op='U'"),
+                dict(code='del', caption='!![en]Deleted', condition="$op='D'"),
+                dict(code='ini', caption='!![en]Initial state', condition="$op='A'")]
 
     def th_sections_period(self):
         today = datetime.date.today()
@@ -90,18 +128,3 @@ class ViewTableHistory(BaseComponent):
         return dict(fields=[dict(field='username', lbl='!![en]User', width='10em'),
                             dict(field='record_pkey', lbl='!![en]Record pkey', width='12em')],
                     cols=2, isDefault=True)
-
-    @public_method
-    def th_applymethod(self, selection, **kwargs):
-        if not selection.data:
-            return
-        tbl = selection.data[0]['tbl']
-        eventtbl = self.db.table('audit.event')
-        captions = eventtbl.recordCaptions(tbl, set(row['record_pkey'] for row in selection.data))
-        hidden = eventtbl.displayHiddenColumns(tbl)
-
-        def cb(row):
-            changes = eventtbl.changedPaths(tbl, row['data'], hidden=hidden) if row['op'] == 'U' else []
-            return dict(caption=captions.get(row['record_pkey']) or row['record_pkey'],
-                        changes=', '.join(changes))
-        selection.apply(cb)

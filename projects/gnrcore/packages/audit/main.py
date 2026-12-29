@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 # encoding: utf-8
+from contextlib import contextmanager
+
 from gnr.app.gnrdbo import GnrDboTable, GnrDboPackage
 
 
@@ -17,6 +19,18 @@ class Package(GnrDboPackage):
         package, which an instance may set on its package node in instanceconfig."""
         return self.application.checkResourcePermission(self.attributes.get('history_tags'), userTags)
 
+    @contextmanager
+    def historyOpened(self):
+        """Let the current page select the audit tables, closed to it otherwise: only for the
+        history methods, which decide record by record what the user reads."""
+        page = self.application.db.currentPage
+        previous = getattr(page, 'audit_historyOpened', False)
+        page.audit_historyOpened = True
+        try:
+            yield
+        finally:
+            page.audit_historyOpened = previous
+
     def config_db(self, pkg):
         pkg.sqlCode(sql_file='audit.sql')
 
@@ -25,4 +39,10 @@ class Package(GnrDboPackage):
 
 
 class Table(GnrDboTable):
-    pass
+
+    def getPartitionCondition(self, ignorePartition=None):
+        """The audit tables hold the content of every audited record: whatever a page asks,
+        it selects nothing from them outside ``historyOpened``."""
+        page = self.db.currentPage
+        if page and not getattr(page, 'audit_historyOpened', False):
+            return 'FALSE'

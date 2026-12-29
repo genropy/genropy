@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from gnr.app import pkglog as logger
 from gnr.core.gnrbag import Bag
+from gnr.core.gnrstring import toText
 
 BATCH_LOCK = "hashtext('audit.batch')"
 QUEUE_COLUMNS = ('queue_id, ts, txid, tbl, record_pkey, op, version, username, '
@@ -27,9 +28,19 @@ class Table(object):
         tbl.column('username', name_long='!!User')
         tbl.column('caller', name_long='!!Caller')
         tbl.column('sqlcommand', name_long='!!Sql command')
-        tbl.column('data', dtype='X', name_long='!!Data', variant='masked', variant_masked_mode='text')
+        tbl.column('data', dtype='X', name_long='!!Data', group='_',
+                   variant='masked', variant_masked_mode='text')
         tbl.index('tbl,record_pkey')
         tbl.sqlCode(text='ALTER TABLE {sqlfullname} ALTER COLUMN data SET COMPRESSION lz4;')
+
+    def onLoading(self, record, newrecord, loadingParameters, recInfo):
+        """An event holds the content of its record: a page loads it only for who may read both."""
+        page = self.db.currentPage
+        if newrecord or not page:
+            return
+        if not (self.db.application.packages['audit'].historyAllowed(page.userTags)
+                and self.readablePkeys(record['tbl'], [record['record_pkey']])):
+            raise self.exception('business_logic', msg='!![en]You are not allowed to read the content of this event')
 
     def eventsFromTransaction(self):
         """Turn into events the queue rows of the records changed by the current transaction.
@@ -222,11 +233,45 @@ class Table(object):
             history.append(event)
         return history
 
+    def readablePkeys(self, tbl, pkeys):
+        """The records among ``pkeys`` whose content the current user may read: the table says it."""
+        return self.db.table(tbl).historyReadablePkeys(pkeys)
+
     def displayHiddenColumns(self, tbl):
-        """The columns of ``tbl`` left out of the history display: system fields and pkey."""
+        """The columns of ``tbl`` left out of the history display: system fields, pkey
+        and the columns forbidden to the current user."""
         tblobj = self.db.table(tbl)
+        permissionPars = getattr(self.db.currentPage, 'permissionPars', None)
         return set(name for name, column in tblobj.columns.items()
-                   if column.attributes.get('_sysfield')) | {tblobj.pkey}
+                   if column.attributes.get('_sysfield')
+                   or (permissionPars and column.getPermissions(**permissionPars).get('user_forbidden'))
+                   ) | {tblobj.pkey}
+
+    def displayEvents(self, tbl, events):
+        """The events of one record of ``tbl`` as the user reads them.
+
+        :param events: the events of a readable record, as from ``recordHistory``
+        :returns: one dict per event: ``changes``, the ``(label, before, after)`` of
+                  each field changed by an update, and ``state``, the ``(label, value)``
+                  of the filled fields of the record: after the event, before it for a delete
+        """
+        hidden = self.displayHiddenColumns(tbl)
+        states = []
+        previous_state = None
+        for event in events:
+            states.append((previous_state or Bag(), event['state'] or Bag()))
+            previous_state = event['state']
+        captions = self.relatedCaptions(tbl, [bag for pair in states for bag in pair])
+        result = []
+        for event, (before, after) in zip(events, states):
+            changes = [(self.pathLabel(tbl, path), self.displayValue(tbl, path, before, captions),
+                        self.displayValue(tbl, path, after, captions))
+                       for path in self.changedPaths(tbl, event['data'], hidden=hidden)] if event['op'] == 'U' else []
+            record = before if event['op'] == 'D' else after
+            state = [(self.pathLabel(tbl, path), self.displayValue(tbl, path, record, captions))
+                     for path in leafPaths(record, hidden)]
+            result.append(dict(changes=changes, state=[line for line in state if line[1]]))
+        return result
 
     def changedPaths(self, tbl, data, hidden=None):
         """The changed paths of an update event, Bag columns path by path.
@@ -234,22 +279,63 @@ class Table(object):
         :param hidden: the columns left out, as from ``displayHiddenColumns``"""
         if hidden is None:
             hidden = self.displayHiddenColumns(tbl)
-        paths = []
+        return leafPaths(typedValue(data, 'X') or Bag(), hidden)
 
-        def walk(bag, prefix):
-            for node in bag.nodes:
-                if not prefix and node.label in hidden:
-                    continue
-                label = '%s.%s' % (prefix, node.label) if prefix else node.label
-                if isinstance(node.value, Bag) and node.value and not node.attr.get('_deleted'):
-                    walk(node.value, label)
-                else:
-                    paths.append(label)
-        walk(typedValue(data, 'X') or Bag(), None)
-        return paths
+    def pathLabel(self, tbl, path):
+        """The label of a changed path: the ``name_long`` of its column, then the path inside a Bag column."""
+        name, _, inner = path.partition('.')
+        column = self.db.table(tbl).column(name)
+        label = self.localized(column.name_long) if column is not None else name
+        return '%s: %s' % (label, inner) if inner else label
+
+    def displayValue(self, tbl, path, state, captions):
+        """The value at ``path`` of a record state, as its field shows it.
+
+        :param captions: the captions of the related records, as from ``relatedCaptions``"""
+        value = state[path]
+        if value is None or value == '':
+            return ''
+        if isinstance(value, Bag):
+            return ', '.join('%s: %s' % (inner, self.displayText(value[inner])) for inner in leafPaths(value, ()))
+        if path in captions:
+            return captions[path].get(value) or self.localized('!![en](not available)')
+        column = self.db.table(tbl).column(path) if '.' not in path else None
+        values = column.attributes.get('values') if column is not None else None
+        if values:
+            decoded = dict(item.strip().split(':', 1) for item in values.split(',') if ':' in item)
+            codes = str(value).split(',')
+            if decoded.keys() >= set(codes):
+                return ', '.join(self.localized(decoded[code]) for code in codes)
+        return self.displayText(value)
+
+    def displayText(self, value):
+        if isinstance(value, bool):
+            return self.localized('!![en]Yes' if value else '!![en]No')
+        return toText(value, locale=self.db.currentEnv.get('locale'))
+
+    def localized(self, text):
+        return self.db.localizer.translate(text, language=self.db.currentEnv.get('locale'))
+
+    def relatedCaptions(self, tbl, states):
+        """The captions of the records that ``states`` point to, by foreign key column."""
+        result = {}
+        for name, column in self.db.table(tbl).columns.items():
+            related = column.relatedColumn()
+            if related is None:
+                continue
+            related_table = related.table.dbtable
+            if related.name != related_table.pkey or not related_table.attributes.get('caption_field'):
+                continue
+            pkeys = set(state[name] for state in states) - {None, ''}
+            if pkeys:
+                captions = self.recordCaptions(related_table.fullname,
+                                               self.readablePkeys(related_table.fullname, pkeys))
+                result[name] = dict((pkey, self.displayText(caption)) for pkey, caption in captions.items())
+        return result
 
     def recordCaptions(self, tbl, pkeys):
-        """The caption of each record: from the table, or from its delete event when deleted."""
+        """The caption of each record: from the table, or from its delete event when deleted.
+        A caption is content too: ``pkeys`` come from ``readablePkeys``."""
         tblobj = self.db.table(tbl)
         caption_field = tblobj.attributes.get('caption_field')
         pkeys = set(pkeys)
@@ -267,6 +353,20 @@ class Table(object):
             for event in events:
                 captions[event['record_pkey']] = (typedValue(event['data'], 'X') or Bag())[caption_field]
         return captions
+
+
+def leafPaths(bag, hidden, prefix=None):
+    """The paths of the values of a Bag, without the ``hidden`` first level nodes."""
+    paths = []
+    for node in bag.nodes:
+        if not prefix and node.label in hidden:
+            continue
+        path = '%s.%s' % (prefix, node.label) if prefix else node.label
+        if isinstance(node.value, Bag) and node.value and not node.attr.get('_deleted'):
+            paths.extend(leafPaths(node.value, hidden, path))
+        else:
+            paths.append(path)
+    return paths
 
 
 def typedValue(value, dtype):
