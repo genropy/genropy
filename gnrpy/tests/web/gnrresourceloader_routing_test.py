@@ -137,3 +137,45 @@ def test_component_address_uses_host_cache_and_errors(tmp_path):
     assert instanceMixin(page, f'{path}:Missing') == []
     with pytest.raises(GnrException, match='Amount is not a proxy'):
         classMixin(type('Resource', (), {}), f'{path}:Amount AS other')
+
+
+@pytest.mark.parametrize('nested', [True, False])
+def test_first_dependency_wins_per_composition(site, tmp_path, nested):
+    fake_site, resource_dirs = site
+    loader = fake_site.resource_loader
+    for name, requires, body in [
+            ('shared', '', 'return "A"'),
+            ('left', 'shared:Part', 'return self.trace_() + "L"'),
+            ('right', 'shared:Part', 'return self.trace_() + "R"'),
+            ('root', 'left:Part,right:Part', '')]:
+        method = f'    def trace(self): {body}\n' if body else ''
+        (tmp_path / f'{name}.py').write_text(
+            'from gnr.web.gnrbaseclasses import BaseComponent\n'
+            'class Part(BaseComponent):\n'
+            f'    py_requires = "{requires}"\n' + method)
+    for _ in range(2):
+        page = type('Page', (), {'resourceDirs': resource_dirs})
+        paths = ['root:Part'] if nested else ['left:Part', 'right:Part', 'left:Part']
+        loader.page_pyrequires_mixin(page, paths)
+        assert page().trace() == 'ALR'
+        assert len(page.__mixin_history__['trace'].layers) == 3
+
+
+def test_repeated_resources_keep_their_own_routes(site):
+    fake_site, resource_dirs = site
+    page = _FakePage(resource_dirs)
+    for name in ('routing_account', 'routing_account', 'routing_item'):
+        fake_site.resource_loader.mixinPageComponent(page, f'{name}:Grouplet')
+    assert len(page.__mixin_history__['gr_getTemplate'].layers) == 2
+    assert serializedFuncName(page.gr_getTemplate_) == '*|routing_account:Grouplet;gr_getTemplate'
+    assert serializedFuncName(page.gr_getTemplate) == '*|routing_item:Grouplet;gr_getTemplate'
+
+
+def test_loader_keeps_distinct_proxy_aliases(site, tmp_path):
+    fake_site, resource_dirs = site
+    (tmp_path / 'routing_proxy.py').write_text(
+        'class Items:\n    is_proxy = True\n    proxy = True\n')
+    page = type('Page', (), {'resourceDirs': resource_dirs})
+    fake_site.resource_loader.page_pyrequires_mixin(
+        page, [f'routing_proxy:Items AS {alias}' for alias in ('one', 'two', 'one')])
+    assert page.one_proxyclass is not page.two_proxyclass

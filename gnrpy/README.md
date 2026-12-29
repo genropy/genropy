@@ -11,12 +11,12 @@ Applications continue to import mixins from `gnr.core.gnrlang` and hooks from
 `gnr.core.gnrdecorator`. GenroPy resolves resource addresses through its own
 module cache, including nested page dependencies.
 
-When developing against an unreleased Toolbox checkout, install it in the
-same virtual environment as GenroPy. Run these commands from `gnrpy` and
-substitute the local path to the checkout containing the mixins package.
+GenroPy requires genro-toolbox 0.22.2 or later for instance overrides,
+shared dependencies and synchronous generator chains. Installing GenroPy
+also installs or upgrades Toolbox as needed. From the `gnrpy` directory:
 
 ```sh
-python -m pip install -e /path/to/genro-toolbox -e .
+python -m pip install -e .
 python -c "from genro_toolbox import mixins"
 ```
 

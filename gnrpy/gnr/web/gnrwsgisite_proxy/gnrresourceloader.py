@@ -451,11 +451,13 @@ class ResourceLoader(object):
         
         :param page_class: TODO
         :param py_requires: TODO"""
+        seen_sources = set()
         for mix in py_requires:
             if mix:
-                self.mixinResource(page_class, page_class.resourceDirs, mix)
+                self.mixinResource(page_class, page_class.resourceDirs, mix,
+                                   seen_sources=seen_sources)
                 
-    def mixinResource(self, kls, resourceDirs, *path):        
+    def mixinResource(self, kls, resourceDirs, *path, seen_sources=None):
         """TODO
         
         :param kls: TODO
@@ -472,8 +474,11 @@ class ResourceLoader(object):
         modPath = None
         if modPathList:
             modPathList.reverse()
+            if seen_sources is None:
+                seen_sources = set()
             for modPath in modPathList:
-                classMixin(kls, '%s:%s' % (modPath, clsName), only_callables=False,site=self)
+                classMixin(kls, '%s:%s' % (modPath, clsName), only_callables=False,
+                           site=self, seen_sources=seen_sources)
         else:
             raise GnrMixinNotFound('Not found component %s' % modName)
         return modPath

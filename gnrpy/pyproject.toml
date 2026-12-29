@@ -33,7 +33,7 @@ dependencies = [
 	     "dictdiffer", # for gnr.sql migration
 	     "docutils",
 	     "dulwich", # needed by gnrgit
-	     "genro-toolbox",
+	     "genro-toolbox>=0.22.2",
 	     "gunicorn",
 	     "jsmin",
 	     "lxml",

@@ -379,7 +379,9 @@ def _mixinSources(address, *, allow_proxy):
         if alias:
             if not hasattr(source, 'is_proxy'):
                 raise GnrException('%s is not a proxy' % name)
+            original = source
             source = cloneClass(source.__name__, source)
+            source.__mixin_source__ = original
             source.proxy_name = alias
         if source is not None:
             yield source
@@ -390,6 +392,7 @@ def classMixin(target_class, source_class, methods=None, only_callables=True,
     """Compose Genro resources in loader order using Toolbox method history."""
     sources = (_mixinSources(source_class, allow_proxy=True)
                if isinstance(source_class, str) else (source_class,))
+    kwargs.setdefault('seen_sources', set())
     for source in sources:
         _mixins.classMixin(target_class, source, methods=methods, only_callables=only_callables,
                            exclude=exclude, **kwargs)
