@@ -471,6 +471,33 @@ test('the header click position is measured from the cell, whatever element hold
     assert.equal(getCellX({clientX: 696, target: icon, cellNode: null}), 0);
 });
 
+test('column drop indicators work when Dojo wraps a DOM NodeList without push', () => {
+    const context = createContext();
+    const {dojo, gnr} = context;
+    Object.assign(dojo, {
+        _hasResource: {},
+        _mixin: Object.assign,
+        _toArray: items => Array.from(items),
+        extend: (ctor, methods) => Object.assign(ctor.prototype, methods)
+    });
+    const nodeList = path.join(__dirname, '../../dojo_libs/dojo_11/dojo/dojo/_base/NodeList.js');
+    vm.runInContext(readFileSync(nodeList, 'utf8'), context);
+    const header = {getBoundingClientRect: () => ({left: 10, right: 90, top: 0, bottom: 20, width: 80})};
+    const cells = dojo.NodeList._wrap({0: header, length: 1});
+    dojo.query = () => cells;
+    const grid = {
+        domNode: {getBoundingClientRect: () => ({left: 0, top: 0, bottom: 200})},
+        columnNodelist: gnr.widgets.DojoGrid.prototype.mixin_columnNodelist,
+        _columnDropOverlay: name => name,
+        rowCount: 0
+    };
+    const outline = gnr.widgets.DojoGrid.prototype.mixin_columnDropOutline.call(grid, 0, true);
+    assert.deepEqual(Array.from(outline), [header, 'grid_column_dropbar', 'grid_column_dropzone']);
+    assert.equal(typeof outline.addClass, 'function');
+    assert.equal(typeof outline.removeClass, 'function');
+    assert.equal(cells.length, 1);
+});
+
 test('a mousedown on the filter icon cannot start a column drag, elsewhere it goes on', () => {
     const {gnr} = createContext();
     const mousedown = gnr.widgets.DojoGrid.prototype.patch_onHeaderCellMouseDown;

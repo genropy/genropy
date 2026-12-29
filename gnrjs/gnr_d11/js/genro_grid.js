@@ -1512,7 +1512,8 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
         return target;
     },
     mixin_columnDropOutline:function(idx, after) {
-        var outline = this.columnNodelist(idx, true);
+        // Dojo can wrap a DOM NodeList without push. Its slice keeps the class helpers on a mutable copy.
+        var outline = this.columnNodelist(idx, true).slice();
         var header = dojo.query('th.dojoxGrid-cell[idx="' + idx + '"]', this.domNode)[0];
         if (!header) {
             return outline;
