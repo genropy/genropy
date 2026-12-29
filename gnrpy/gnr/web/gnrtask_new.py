@@ -193,10 +193,15 @@ class GnrTask:
             return '*'
 
         if self.schedule.get("frequency", None):
-            if last_scheduled_ts is None or (timestamp - last_scheduled_ts.replace(tzinfo=timezone.utc)).total_seconds()/60. >= self.schedule.get('frequency'):
+            if last_scheduled_ts is None:
                 return '*'
-            else:
-                return False
+            # A naive value is UTC. An aware value keeps its instant.
+            if last_scheduled_ts.tzinfo is None:
+                last_scheduled_ts = last_scheduled_ts.replace(tzinfo=timezone.utc)
+            elapsed = timestamp - last_scheduled_ts.astimezone(timezone.utc)
+            if elapsed.total_seconds() / 60 >= self.schedule.get('frequency'):
+                return '*'
+            return False
             
         if not self.schedule.get("minute"):
             return False

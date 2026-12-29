@@ -194,6 +194,30 @@ class TestGnrTaskBasics(BaseGnrTest):
         assert task.is_due(timestamp=now, last_scheduled_ts=past_enough) == "*"
         assert task.is_due(timestamp=now, last_scheduled_ts=not_enough) is False
 
+    @pytest.mark.parametrize(
+        "last",
+        [
+            datetime(2024, 1, 1, 14, 0, tzinfo=timezone(timedelta(hours=2))),
+            datetime(2024, 1, 1, 9, 0, tzinfo=timezone(timedelta(hours=-3))),
+            datetime(2024, 1, 1, 12, 0),
+        ],
+        ids=["east_of_utc", "west_of_utc", "naive_is_utc"],
+    )
+    def test_task_is_due_frequency_keeps_the_instant_of_the_last_run(self, last):
+        """The last run is 12:00 UTC, whatever offset it is written with (#1117)."""
+        task = gnrtask.GnrTask(
+            name="freq",
+            action="run",
+            db="test",
+            table_name="tbl",
+            schedule={"frequency": 30},
+        )
+        due_at = datetime(2024, 1, 1, 12, 30, tzinfo=timezone.utc)
+
+        assert task.is_due(timestamp=due_at, last_scheduled_ts=last) == "*"
+        early = due_at - timedelta(minutes=1)
+        assert task.is_due(timestamp=early, last_scheduled_ts=last) is False
+
     def test_task_is_due_frequency_counts_whole_days(self):
         """A frequency above a day was never reached, and one below it was
         missed in the first hours after each day boundary (#1571)."""
