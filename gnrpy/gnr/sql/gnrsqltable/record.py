@@ -345,14 +345,19 @@ class RecordMixin(SqlTableBaseMixin):
             return record
 
     def recordIsLoadable(self, record) -> bool:
-        """False when the table's ``onLoading`` refuses *record*, as it refuses to
-        open it in a form. A fetch by pkey skips env conditions and partitions:
-        ``onLoading`` is where a row-level read rule closes that path too."""
-        onLoading = getattr(self, 'onLoading', None)
-        if onLoading is None:
+        """False when the table's ``onLoading`` or an ``onLoading_*`` handler refuses
+        *record*, as they refuse to open it in a form. A fetch by pkey skips env
+        conditions and partitions: these hooks are where a row-level read rule
+        closes that path too. They get the record as the form gives it, a bag
+        with relation resolvers, whatever shape the caller holds."""
+        handlers = [getattr(self, k) for k in dir(self)
+                    if k == 'onLoading' or k.startswith('onLoading_')]
+        if not handlers:
             return True
+        record = self.record(record[self.pkey]).output('bag')
         try:
-            onLoading(record, False, {}, {})
+            for handler in handlers:
+                handler(record, False, {}, {})
         except GnrSqlBusinessLogicException:
             return False
         return True
