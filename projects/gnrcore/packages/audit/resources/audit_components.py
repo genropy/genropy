@@ -8,8 +8,7 @@ from gnr.web.gnrwebstruct import struct_method
 from gnr.core.gnrdecorator import public_method
 from gnr.core.gnrbag import Bag
 
-EVENT_KINDS = dict(I='!![en]Insertion', U='!![en]Modification', D='!![en]Deletion', A='!![en]Initial state')
-EVENT_CODES = dict(I='INS', U='UPD', D='DEL', A='---')
+EVENT_KINDS = dict(I='!![en]Inserted', U='!![en]Modified', D='!![en]Deleted', A='!![en]Initial state')
 
 
 class AuditHistory(BaseComponent):
@@ -18,20 +17,24 @@ class AuditHistory(BaseComponent):
 
     @struct_method
     def audit_historyPalette(self, pane, paletteCode=None, **kwargs):
-        """The history of the form record: the events of ``audit.event`` in a grid, the selected one in detail."""
+        """The history of the form record: the events of ``audit.event`` in a grid, the selected one in detail.
+
+        The ``dockButton_*`` parameters reach the button: ``dockButton_label`` with
+        ``dockButton_showLabel=True`` writes its label beside the icon."""
         if not self.audit_historyAllowed():
             return
-        palette = pane.palettePane(paletteCode=paletteCode, title='!!Record History',
-                                   dockButton_iconClass='iconbox audit_history',
-                                   width='820px', height='560px', **kwargs)
+        kwargs.setdefault('dockButton_iconClass', 'iconbox audit_history')
+        palette = pane.palettePane(paletteCode=paletteCode, title='!![en]Record History',
+                                   width='880px', max_width='96vw', height='560px', **kwargs)
         bc = palette.borderContainer(_anchor=True)
         bc.dataRpc('.history', self.audit_recordHistory, tbl='=#FORM.controller.table',
                    pkey='=#FORM.pkey', _loaded='^#FORM.controller.loaded',
+                   _saved='^#FORM.controller.saved', _delay=100,
                    _if='pkey && pkey!="*newrecord*"', _else='SET .history = null;')
         bc.dataController("""var row = selected && history ? history.getItem(selected) : null;
                              SET .detail = row ? row.deepCopy() : null;""",
                           selected='^.selected', history='^.history')
-        bc.contentPane(region='left', width='400px', splitter=True).bagGrid(
+        bc.contentPane(region='left', width='54%', splitter=True).bagGrid(
             frameCode='%s_events' % paletteCode, datapath='.events', storepath='#ANCHOR.history',
             struct=self.audit_eventStruct, grid_selected_key='#ANCHOR.selected',
             slots='5,searchOn,*', addrow=False, delrow=False, batchAssign=False,
@@ -45,10 +48,10 @@ class AuditHistory(BaseComponent):
             return
         palette = pane.palettePane(paletteCode=paletteCode, title='!![en]Table History',
                                    dockButton_iconClass='iconbox audit_history',
-                                   width='1000px', height='600px', **kwargs)
+                                   width='1080px', max_width='96vw', height='600px', **kwargs)
         bc = palette.borderContainer(_anchor=True)
         thCode = '%s_th' % paletteCode
-        bc.contentPane(region='left', width='600px', splitter=True).plainTableHandler(
+        bc.contentPane(region='left', width='63%', splitter=True).plainTableHandler(
             table='audit.event', nodeId=thCode, datapath='.th', viewResource='ViewTableHistory',
             condition='$tbl=:tbl', condition_tbl=table, virtualStore=False, configurable=False,
             extendedQuery=True, view_store__onStart=True)
@@ -58,35 +61,35 @@ class AuditHistory(BaseComponent):
 
     def audit_detailPane(self, bc):
         detail = bc.contentPane(region='center', datapath='.detail', _class='audit_detail_pane')
-        detail.div('^.title', _class='audit_detail_title')
+        title = detail.div(_class='audit_detail_title')
+        title.span('^.ts', dtype='DHZ', format='d MMMM yyyy|HH:mm')
+        title.span('^.title', margin_left='6px')
+        detail.div('!![en]You are not allowed to read the content of this record: the history shows only who changed it and when',
+                   _class='audit_detail_reserved', hidden='^.reserved?=!#v')
         detail.div('!![en]Deleted record: the state before the deletion', _class='audit_detail_deleted',
-                   hidden='^.code?=#v!="DEL"')
+                   hidden='^.op?=#v!="D"')
         changes = detail.div(hidden='^.changes_html?=!#v')
         changes.div('!![en]Changed fields', _class='audit_detail_section')
-        changes.div('^.changes_html', _class='audit_kv')
+        changes.div('^.changes_html', _class='audit_changes')
         detail.div('!![en]Record', _class='audit_detail_section', hidden='^.state_html?=!#v')
         detail.div('^.state_html', _class='audit_kv')
 
     def audit_eventStruct(self, struct):
         r = struct.view().rows()
-        r.cell('version', name='V', dtype='L', width='3em')
+        r.cell('version', name='V', dtype='L', width='2em')
         r.cell('ts', name='!![en]Date', dtype='DH', width='9em', filterField=True)
-        r.cell('code', name='!![en]Event', width='4em', filterField=True)
-        r.cell('username', name='!![en]User', width='8em', filterField=True)
-        r.cell('changes', name='!![en]Changes', width='12em', filterField=True, filterField_aggr=', ')
+        r.cell('kind', name='!![en]Event', width='6.5em', filterField=True)
+        r.cell('username', name='!![en]User', width='7em', filterField=True)
+        r.cell('changes', name='!![en]Changed fields', width='11em', filterField=True, filterField_aggr=', ')
         r.cell('key', hidden=True)
 
     @public_method
     def audit_recordHistory(self, tbl=None, pkey=None):
         """The events of a record as grid rows, with the detail of each one."""
         self.audit_checkHistoryAllowed('audit_recordHistory')
-        hidden = self.db.table('audit.event').displayHiddenColumns(tbl)
         result = Bag()
-        previous_state = None
-        for event in self.db.table('audit.event').recordHistory(tbl, pkey):
-            row = self.audit_eventRow(event, previous_state, hidden)
+        for row in self.audit_eventRows(tbl, pkey):
             result.setItem(row['key'], row)
-            previous_state = event['state']
         return result
 
     @public_method
@@ -94,11 +97,9 @@ class AuditHistory(BaseComponent):
         """The detail of one event, as in the record history."""
         self.audit_checkHistoryAllowed('audit_eventDetail')
         event = self.db.table('audit.event').record(event_id, mode='dict')
-        previous_state = None
-        for item in self.db.table('audit.event').recordHistory(event['tbl'], event['record_pkey']):
-            if item['event_id'] == event['event_id']:
-                return self.audit_eventRow(item, previous_state, self.db.table('audit.event').displayHiddenColumns(event['tbl']))
-            previous_state = item['state']
+        for row in self.audit_eventRows(event['tbl'], event['record_pkey']):
+            if row['event_id'] == event['event_id']:
+                return row
 
     def audit_historyAllowed(self):
         return self.application.packages['audit'].historyAllowed(self.userTags)
@@ -107,67 +108,43 @@ class AuditHistory(BaseComponent):
         if not self.audit_historyAllowed():
             raise self.exception('user_not_allowed', method=method)
 
-    def audit_eventRow(self, event, previous_state, hidden):
-        """One event as a grid row with its detail.
+    def audit_eventRows(self, tbl, pkey):
+        """The events of a record as grid rows with their detail.
 
-        An insert or initial state shows the whole record with nothing
-        highlighted; an update lists its changed fields and highlights them
-        in the record at that version; a delete shows the record as it was
-        before the deletion."""
-        ts = event['ts']
-        version = event['version']
-        version_label = str(version)
+        An insert or initial state shows the whole record; an update lists its
+        changed fields, before and after, and highlights them in the record at
+        that version; a delete shows the record as it was before the deletion.
+        Of a record the user may not read, only who changed it and when."""
+        eventtbl = self.db.table('audit.event')
+        with self.application.packages['audit'].historyOpened():
+            events = eventtbl.recordHistory(tbl, pkey)
+            if not eventtbl.readablePkeys(tbl, [pkey]):
+                return [self.audit_eventRow(event, reserved=True) for event in events]
+            return [self.audit_eventRow(event, **display)
+                    for event, display in zip(events, eventtbl.displayEvents(tbl, events))]
+
+    def audit_eventRow(self, event, changes=None, state=None, reserved=False):
+        version = str(event['version'])
         if event['expected_version'] is not None:
-            version_label = '%s (expected %s)' % (version, event['expected_version'])
-        changes = diffLines(event['data'], hidden) if event['op'] == 'U' else []
-        changed = set(label for label, value in changes)
-        state = previous_state if event['op'] == 'D' else event['state']
+            version = '%s (%s %s)' % (version, self._('!![en]expected'), event['expected_version'])
         kind = self._(EVENT_KINDS[event['op']])
+        labels = [label for label, before, after in changes or []]
         return Bag(dict(
-            key='v_%s' % event['event_id'], event_id=event['event_id'], ts=ts,
-            code=EVENT_CODES[event['op']], version=version, username=event['username'],
-            changes=', '.join(label for label, value in changes),
-            title='%s · %s · v%s · %s' % (self.toText(ts, format='d MMMM yyyy HH:mm'), kind,
-                                           version_label, event['username'] or ''),
-            changes_html=kvHtml(changes),
-            state_html=kvHtml(valueLines(state, hidden), changed) if state is not None else ''))
+            key='v_%s' % event['event_id'], event_id=event['event_id'], ts=event['ts'], op=event['op'],
+            kind=kind, version=event['version'], username=event['username'], reserved=reserved,
+            changes=', '.join(labels), title='· %s · v%s · %s' % (kind, version, event['username'] or ''),
+            changes_html=self.audit_changesHtml(changes) if changes else '',
+            state_html=self.audit_stateHtml(state, labels) if state else ''))
 
+    def audit_changesHtml(self, changes):
+        header = ''.join('<div class="audit_changes_header">%s</div>' % self._(caption)
+                         for caption in ('!![en]Field', '!![en]Before', '!![en]After'))
+        return header + ''.join(
+            '<div class="audit_kv_label">%s</div><div class="audit_kv_value">%s</div>'
+            '<div class="audit_kv_value audit_kv_changed">%s</div>' % tuple(html.escape(text) for text in line)
+            for line in changes)
 
-def valueLines(data, hidden, prefix=None):
-    """The ``(path, value)`` lines of a Bag of values, Bag columns path by path."""
-    lines = []
-    for node in data.nodes:
-        if not prefix and node.label in hidden:
-            continue
-        label = '%s.%s' % (prefix, node.label) if prefix else node.label
-        if isinstance(node.value, Bag):
-            lines.extend(valueLines(node.value, hidden, label))
-        else:
-            lines.append((label, node.value))
-    return lines
-
-
-def diffLines(diff, hidden, prefix=None):
-    """The ``(path, value)`` lines of an update diff; a removed node reads as removed."""
-    lines = []
-    for node in diff.nodes:
-        if not prefix and node.label in hidden:
-            continue
-        label = '%s.%s' % (prefix, node.label) if prefix else node.label
-        if node.attr.get('_deleted'):
-            lines.append((label, '(removed)'))
-        elif isinstance(node.value, Bag) and node.value:
-            lines.extend(diffLines(node.value, hidden, label))
-        else:
-            lines.append((label, node.value))
-    return lines
-
-
-def kvHtml(lines, highlighted=None):
-    highlighted = highlighted or set()
-    cells = []
-    for label, value in lines:
-        value_class = 'audit_kv_value audit_kv_changed' if label in highlighted else 'audit_kv_value'
-        cells.append('<div class="audit_kv_label">%s</div><div class="%s">%s</div>'
-                     % (html.escape(label), value_class, '' if value is None else html.escape(str(value))))
-    return ''.join(cells)
+    def audit_stateHtml(self, state, changed):
+        return ''.join('<div class="audit_kv_label">%s</div><div class="audit_kv_value%s">%s</div>'
+                       % (html.escape(label), ' audit_kv_changed' if label in changed else '', html.escape(value))
+                       for label, value in state)

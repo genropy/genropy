@@ -1,0 +1,106 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<GenRoBag>
+	<main path="main.py" ext="py">
+		<en_external_audit base="External audit" en="External audit" it="Storico modifiche"></en_external_audit>
+	</main>
+	<model>
+		<event path="model/event.py" ext="py">
+			<en_audit_event base="Audit event" en="Audit event" it="Evento dello storico"></en_audit_event>
+			<en_audit_events base="Audit events" en="Audit events" it="Eventi dello storico"></en_audit_events>
+			<en_event_id base="Event id" en="Event id" it="Id evento"></en_event_id>
+			<en_queue_id base="Queue id" en="Queue id" it="Id coda"></en_queue_id>
+			<en_timestamp base="Timestamp" en="Timestamp" it="Data e ora"></en_timestamp>
+			<en_transaction_id base="Transaction id" en="Transaction id" it="Id transazione"></en_transaction_id>
+			<en_table base="Table" en="Table" it="Tabella"></en_table>
+			<en_record_pkey base="Record pkey" en="Record pkey" it="Record pkey"></en_record_pkey>
+			<en_operation base="Operation" en="Operation" it="Operazione"></en_operation>
+			<en_version base="Version" en="Version" it="Versione"></en_version>
+			<en_expected_version base="Expected version" en="Expected version" it="Versione attesa"></en_expected_version>
+			<en_user base="User" en="User" it="Utente"></en_user>
+			<en_caller base="Caller" en="Caller" it="Chiamante"></en_caller>
+			<en_sql_command base="Sql command" en="Sql command" it="Comando sql"></en_sql_command>
+			<en_data base="Data" en="Data" it="Data"></en_data>
+			<en_you_are_not_allowed_to_read_the_content_of_this_event base="You are not allowed to read the content of this event" en="You are not allowed to read the content of this event" it="Non puoi leggere il contenuto di questo evento"></en_you_are_not_allowed_to_read_the_content_of_this_event>
+			<en_not_available_ _tag="en__not_available_" base="(not available)" en="(not available)" it="(non disponibile)"></en_not_available_>
+			<en_yes base="Yes" en="Yes" it="Sì"></en_yes>
+			<en_no base="No" en="No" it="No"></en_no>
+		</event>
+		<members path="model/members.py" ext="py">
+			<en_audited_table base="Audited table" en="Audited table" it="Tabella con storico"></en_audited_table>
+			<en_audited_tables base="Audited tables" en="Audited tables" it="Tabelle con storico"></en_audited_tables>
+			<en_sql_table base="Sql table" en="Sql table" it="Tabella sql"></en_sql_table>
+			<en_table base="Table" en="Table" it="Tabella"></en_table>
+			<en_pkey_column base="Pkey column" en="Pkey column" it="Colonna pkey"></en_pkey_column>
+			<en_excluded_columns base="Excluded columns" en="Excluded columns" it="Colonne escluse"></en_excluded_columns>
+			<en_activated base="Activated" en="Activated" it="Attivato"></en_activated>
+		</members>
+		<queue path="model/queue.py" ext="py">
+			<en_audit_queue base="Audit queue" en="Audit queue" it="Coda dello storico"></en_audit_queue>
+			<en_queue_id base="Queue id" en="Queue id" it="Id coda"></en_queue_id>
+			<en_timestamp base="Timestamp" en="Timestamp" it="Data e ora"></en_timestamp>
+			<en_transaction_id base="Transaction id" en="Transaction id" it="Id transazione"></en_transaction_id>
+			<en_table base="Table" en="Table" it="Tabella"></en_table>
+			<en_record_pkey base="Record pkey" en="Record pkey" it="Record pkey"></en_record_pkey>
+			<en_operation base="Operation" en="Operation" it="Operazione"></en_operation>
+			<en_version base="Version" en="Version" it="Versione"></en_version>
+			<en_user base="User" en="User" it="Utente"></en_user>
+			<en_caller base="Caller" en="Caller" it="Chiamante"></en_caller>
+			<en_sql_command base="Sql command" en="Sql command" it="Comando sql"></en_sql_command>
+			<en_data base="Data" en="Data" it="Data"></en_data>
+			<en_record_before_the_first_change base="Record before the first change" en="Record before the first change" it="Record prima della prima modifica"></en_record_before_the_first_change>
+			<en_you_are_not_allowed_to_read_this_record base="You are not allowed to read this record" en="You are not allowed to read this record" it="Non puoi leggere questo record"></en_you_are_not_allowed_to_read_this_record>
+		</queue>
+		<record_state path="model/record_state.py" ext="py">
+			<en_audited_record_state base="Audited record state" en="Audited record state" it="Stato del record"></en_audited_record_state>
+			<en_audited_record_states base="Audited record states" en="Audited record states" it="Stati dei record"></en_audited_record_states>
+			<en_state_id base="State id" en="State id" it="Id stato"></en_state_id>
+			<en_table base="Table" en="Table" it="Tabella"></en_table>
+			<en_record_pkey base="Record pkey" en="Record pkey" it="Record pkey"></en_record_pkey>
+			<en_version base="Version" en="Version" it="Versione"></en_version>
+			<en_data base="Data" en="Data" it="Data"></en_data>
+			<en_you_are_not_allowed_to_read_this_record base="You are not allowed to read this record" en="You are not allowed to read this record" it="Non puoi leggere questo record"></en_you_are_not_allowed_to_read_this_record>
+		</record_state>
+	</model>
+	<resources>
+		<audit_components path="resources/audit_components.py" ext="py">
+			<en_inserted base="Inserted" en="Inserted" it="Inserito"></en_inserted>
+			<en_modified base="Modified" en="Modified" it="Modificato"></en_modified>
+			<en_deleted base="Deleted" en="Deleted" it="Cancellato"></en_deleted>
+			<en_initial_state base="Initial state" en="Initial state" it="Stato iniziale"></en_initial_state>
+			<en_record_history base="Record History" en="Record History" it="Storico modifiche"></en_record_history>
+			<en_table_history base="Table History" en="Table History" it="Storico della tabella"></en_table_history>
+			<en_you_are_not_allowed_to_read_the_content_of_this_record_the_history_shows_only_who_changed_it_and_when base="You are not allowed to read the content of this record: the history shows only who changed it and when" en="You are not allowed to read the content of this record: the history shows only who changed it and when" it="Non puoi leggere il contenuto di questo record: lo storico mostra solo chi lo ha modificato e quando"></en_you_are_not_allowed_to_read_the_content_of_this_record_the_history_shows_only_who_changed_it_and_when>
+			<en_deleted_record_the_state_before_the_deletion base="Deleted record: the state before the deletion" en="Deleted record: the state before the deletion" it="Record cancellato: com’era prima della cancellazione"></en_deleted_record_the_state_before_the_deletion>
+			<en_changed_fields base="Changed fields" en="Changed fields" it="Campi modificati"></en_changed_fields>
+			<en_record base="Record" en="Record" it="Record"></en_record>
+			<en_date base="Date" en="Date" it="Data"></en_date>
+			<en_event base="Event" en="Event" it="Evento"></en_event>
+			<en_user base="User" en="User" it="Utente"></en_user>
+			<en_expected base="expected" en="expected" it="attesa"></en_expected>
+			<en_field base="Field" en="Field" it="Campo"></en_field>
+			<en_before base="Before" en="Before" it="Prima"></en_before>
+			<en_after base="After" en="After" it="Dopo"></en_after>
+		</audit_components>
+		<tables>
+			<event>
+				<th_event path="resources/tables/event/th_event.py" ext="py">
+					<en_date base="Date" en="Date" it="Data"></en_date>
+					<en_event base="Event" en="Event" it="Evento"></en_event>
+					<en_inserted base="Inserted" en="Inserted" it="Inserito"></en_inserted>
+					<en_modified base="Modified" en="Modified" it="Modificato"></en_modified>
+					<en_deleted base="Deleted" en="Deleted" it="Cancellato"></en_deleted>
+					<en_initial_state base="Initial state" en="Initial state" it="Stato iniziale"></en_initial_state>
+					<en_record base="Record" en="Record" it="Record"></en_record>
+					<en_user base="User" en="User" it="Utente"></en_user>
+					<en_changed_fields base="Changed fields" en="Changed fields" it="Campi modificati"></en_changed_fields>
+					<en_all base="All" en="All" it="Tutto"></en_all>
+					<en_30_days base="30 days" en="30 days" it="30 giorni"></en_30_days>
+					<en_90_days base="90 days" en="90 days" it="90 giorni"></en_90_days>
+					<en_year base="Year" en="Year" it="Anno"></en_year>
+					<en_record_pkey base="Record pkey" en="Record pkey" it="Record pkey"></en_record_pkey>
+					<en_reserved_ _tag="en__reserved_" base="(reserved)" en="(reserved)" it="(riservato)"></en_reserved_>
+				</th_event>
+			</event>
+		</tables>
+	</resources>
+</GenRoBag>
