@@ -489,8 +489,6 @@ test('without autoInsert Tab from the last cell adds no row', async () => {
     assert.equal(g.store.len(), 2);
 });
 
-// a bagGrid filtered by its search box: the box is the frame's '<nodeId>_searchbox' node,
-// its value is the text shown, its currentValue what its controller filters by
 // the same empty-row checks on both stores: a bagGrid keeps the row values in a Bag (ValuesBagRows),
 // a TableHandler grid in the node attributes, with a null node value (Selection)
 function setCol(g, kind, idx, col, value) {
@@ -683,6 +681,16 @@ test('th grid: a saved last row with a blank master column stays on blur', async
     assert.equal(g.store.len(), 3);
 });
 
+test('th grid: with autoDelete a blur removes every empty new row and keeps a saved blank one', async () => {
+    const g = createFilledGrid('db', ['A', 'B', 'C', '', ''], {autoInsert: true});
+    g.grid.autoDelete = true;
+    setCol(g, 'db', 1, 'name', null);
+    const saved = g.rows.getNodes().slice(0, 3);
+    g.grid.changedFocus(false);
+    await g.settled();
+    assert.deepEqual(g.rows.getNodes(), saved);
+});
+
 // a row being edited in a TableHandler grid has a Bag value holding only the grid cells:
 // the check reads the attributes, and a saved row keeps its pending change
 test('th grid: a saved last row with a blank master column and a pending edit stays on blur, with its edit', async () => {
@@ -707,6 +715,8 @@ test('th grid: a row being edited is read from its attributes, not from the Bag 
     assert.equal(g.grid.isEmptyRow(g.rows.getNode('#1')), false);
 });
 
+// a bagGrid filtered by its search box: the box is the frame's '<nodeId>_searchbox' node,
+// its value is the text shown, its currentValue what its controller filters by
 function filterBySearchBox(g, text) {
     const box = {value: text, currentValue: text, triggered: []};
     g.genro.nodeById = id => (id == 'g_searchbox' ? {
