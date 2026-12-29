@@ -40,6 +40,10 @@ from gnr.core.gnrstring import boolean, splitAndStrip
 from gnr.app.pathresolver import PathResolver
 from gnr.web.gnrwsgisite import GnrWsgiSite
 from gnr.web import logger
+
+AUTO_PORT = 'auto' # the value of --port that asks for the first free port
+AUTO_PORT_ENV = 'GNR_WSGI_AUTO_PORT' # carries the chosen port to the reloader child
+
 wsgi_options = dict(
         port=8080,
         host='0.0.0.0',
@@ -206,7 +210,8 @@ class Server(object):
                             help="gnrserve directory path")
         parser.add_argument('-p', '--port',
                             dest='port',
-                            help="Sets server listening port (Default: 8080)")
+                            help="Sets server listening port (Default: 8080). "
+                                 "'auto' uses 8080, or the first free port after it")
         parser.add_argument('-H', '--host',
                             dest='host',
                             type=host_binding_address,
@@ -391,8 +396,24 @@ class Server(object):
         connect_host = '127.0.0.1' if self.app_host == '0.0.0.0' else self.app_host
         return f'{self.app_scheme}://{connect_host}:{self.app_port}'
         
+    def resolve_port(self):
+        """The listening port: the --port value, or a free port with --port auto.
+
+        With 'auto' the port is free now, and serve() binds it later. Two
+        servers that start at the same moment can get the same port: the
+        second one stops with 'Address already in use'.
+
+        Under --reload the child parses the same command line. It takes the
+        port that the parent chose from the environment, not a new one.
+        """
+        if str(self.options.port) != AUTO_PORT:
+            return int(self.options.port)
+        if not is_running_from_reloader():
+            os.environ[AUTO_PORT_ENV] = str(self._pick_free_port(start=wsgi_options['port']))
+        return int(os.environ[AUTO_PORT_ENV])
+
     def serve(self):
-        self.app_port = int(self.options.port)
+        self.app_port = self.resolve_port()
         self.app_host = self.options.host
         site_name= f'{self.site_name}:{self.remote_db}' if self.remote_db else self.site_name
 
@@ -406,7 +427,7 @@ class Server(object):
             elif websockets_enabled:
                 # siteconfig declares websockets=true: auto-spawn on a free port
                 if not self._async_server_already_running():
-                    async_port = self._pick_free_port()
+                    async_port = self._pick_free_port(exclude=(self.app_port,))
                     self._spawn_async_server(
                         site_name, async_port,
                         reason='auto-spawned because siteconfig declares websockets=true')
@@ -471,6 +492,10 @@ class Server(object):
             fd=fd)
         srv.socket.set_inheritable(True)
         os.environ["WERKZEUG_SERVER_FD"] = str(srv.fileno())
+        if not is_running_from_reloader():
+            # A fixed line for the tools that read the output of the server:
+            # the socket listens now, and under --reload the port stays the same.
+            logger.info("Published %s on port %s", self.site_name, self.app_port)
 
         if self.reloader:
             # werkzeug reloader expects sys.argv without
@@ -548,13 +573,17 @@ class Server(object):
         except (OSError, socket.error):
             return False
 
-    def _pick_free_port(self, start=8086, end=8200):
-        """Pick a free TCP port for the auto-spawned gnrasync subprocess.
+    def _pick_free_port(self, start=8086, end=8200, exclude=()):
+        """Pick a free TCP port: for the auto-spawned gnrasync subprocess, or
+        for the server itself with --port auto.
 
         Tries the [start, end) range in order, falls back to kernel
         ephemeral allocation (bind to 0) if nothing in the range is free.
+        The ports in exclude are not used: they are chosen and not bound yet.
         """
         for port in range(start, end):
+            if port in exclude:
+                continue
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 try:
                     s.bind(('127.0.0.1', port))
