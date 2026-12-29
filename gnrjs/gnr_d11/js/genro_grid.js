@@ -5171,9 +5171,13 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
     },
 
     mixin_isEmptyRow:function(rowNode){
-        var row = rowNode.getValue();
-        return this.emptyRowColumns().every(function(col){
-            return isNullOrBlank(row.getItem(col));
+        //a bagGrid keeps the row values in a Bag (a column may be a path), a TableHandler grid in the
+        //node attributes: there a row being edited has a Bag value too, holding only the grid cells
+        var row = this.datamode=='bag'? rowNode.getValue():null;
+        //with no column to check no row is empty: a filled row is never removed
+        var cols = this.emptyRowColumns().filter(function(col){return !isNullOrBlank(col);});
+        return cols.length>0 && cols.every(function(col){
+            return isNullOrBlank(row? row.getItem(col) : rowNode.attr[col]);
         });
     },
 
@@ -5184,6 +5188,11 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
         var emptyRowCb = function(n){
             return that.isEmptyRow(n);
         };
+        //on a Selection store (TableHandler grids) only a row not saved yet goes away: a saved row
+        //stays in the grid, with its pending changes
+        var removableCb = function(n){
+            return emptyRowCb(n) && (that.datamode=='bag' || n.attr._newrecord);
+        };
         //autoInsert='tab': entering the grid adds a row only when there is none,
         //the next ones are added by Tab from the last cell of the last row (addRowOnTab)
         var addOnFocus = this.autoInsert=='tab'? lastidx<0 : !(lastidx>=0 && emptyRowCb(data.getNode('#'+lastidx)));
@@ -5192,10 +5201,10 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
         }
         else if(!this.isFocused && !this.gnrediting){
             //only the empty row added at the bottom goes away, never a filled one
-            var idxToDel = (lastidx>=0 && emptyRowCb(data.getNode('#'+lastidx)))? [lastidx]:[];
+            var idxToDel = (lastidx>=0 && removableCb(data.getNode('#'+lastidx)))? [lastidx]:[];
             if(this.autoDelete){
                 idxToDel = data.getNodes().map(function(n,idx){
-                    return emptyRowCb(n)?idx:-1});
+                    return removableCb(n)?idx:-1});
             }
             idxToDel.filter(function(idx){return idx>=0}).sort(function(a,b){return b>a?1:-1}).forEach(function(idx){
                 data.popNode('#'+idx,'autoRow');
