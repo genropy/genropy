@@ -384,15 +384,18 @@ test('a field dropped from a tree is stored on blur', () => {
     assert.deepEqual(sourceNode.writes, [['value', '<p>$protocol</p>']]);
 });
 
-test('only a Genropy drag of plain text is a field drop, and never into a read-only editor', () => {
+test('only template fields and tagged attachment images override native drops', () => {
     const handler = loadHandler();
-    const editor = {getReadOnly: () => false};
-    const drag = (...types) => ({types});
-    assert.equal(handler.isFieldDrag(editor, drag('text/plain', 'dragsourceinfo', 'treenode')), true);
-    assert.equal(handler.isFieldDrag(editor, drag('text/plain')), false);
-    assert.equal(handler.isFieldDrag(editor, drag('text/plain', 'dragsourceinfo', 'text/html')), false);
-    assert.equal(handler.isFieldDrag(editor, drag('Files', 'text/plain', 'dragsourceinfo')), false);
-    assert.equal(handler.isFieldDrag({getReadOnly: () => true}, drag('text/plain', 'dragsourceinfo')), false);
+    const kind = (...types) => handler.dropKind({getReadOnly: () => false}, {types});
+    assert.equal(kind('text/plain', 'dragsourceinfo', 'treenode'), 'field');
+    assert.equal(kind('text/plain'), undefined);
+    assert.equal(kind('text/plain', 'dragsourceinfo', 'text/html'), undefined);
+    assert.equal(kind('Files', 'text/plain', 'dragsourceinfo'), undefined);
+    assert.equal(kind('Files', 'text/html', 'text/uri-list', 'gnr-image'), 'image');
+    assert.equal(kind('dragsourceinfo', 'gridrow', 'text/html', 'text/plain', 'gnr-image'), 'image');
+    const locked = {getReadOnly: () => true};
+    assert.equal(handler.dropKind(locked, {types: ['text/plain', 'dragsourceinfo']}), undefined);
+    assert.equal(handler.dropKind(locked, {types: ['gnr-image']}), undefined);
 });
 
 test('a dropped field is spaced from the words it would touch', () => {

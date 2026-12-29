@@ -392,7 +392,8 @@ class AttachManager(BaseComponent):
         click_kw = dict(connect_onclick=imageOnClick) if imageOnClick else \
             dict(onclick="genro.openBrowserTab(this.src, {target:'_blank'})")
         img = imgPane.img(src='^.$preview_src.image', _class='atc_img_fit',
-                                    style='display:block;cursor:zoom-in;',**click_kw)
+                          connect_ondragstart="$1.dataTransfer.setData('gnr-image', this.getAttributeFromDatasource('src'));",
+                          style='display:block;cursor:zoom-in;',**click_kw)
         if currentPreviewZoom:
             imgPane.dataController("""
                 genro.dom.setClass(imgDom,'atc_img_fit',!zoomValue);
@@ -568,12 +569,23 @@ class AttachManager(BaseComponent):
                                         datapath='.th',
                                         configurable=False,
                                         autoSelect=True,semaphore=False,
+                                        view_grid_onDrag_image="""
+                                            const row = dragValues.gridrow && dragValues.gridrow.rowdata;
+                                            if(row && row.fileurl){
+                                                const url = parseURL(row.fileurl);
+                                                const ext = url.params.source_ext || url.file.split('.').pop();
+                                                if(dragInfo.sourceNode.attr._imageExtensions.includes('.'+ext.toLowerCase())){
+                                                    dragValues['gnr-image'] = row.fileurl;
+                                                }
+                                            }
+                                        """,
                                         view_grid_connect_onRowDblClick="""
                                                                         var row = this.widget.rowByIndex($1.rowIndex);
                                                                         FIRE .changeDescription = {pkey:row._pkey,description:row.description}
                                                                         """,
                                         searchOn=False,
                                         **thkwargs)
+        th.view.grid.attributes['_imageExtensions'] = IMAGES_EXT
         th.view.top.bar.replaceSlots('#','2,searchOn,*',toolbar=False,background='#DBDBDB',border_bottom='1px solid var(--border-color)')
         readerpane = bc.contentPane(region='center',childname='atcviewer',overflow='hidden')
         readerpane.dataController('SET .reader_url=fileurl',fileurl='^.th.view.grid.selectedId?fileurl')

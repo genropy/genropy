@@ -110,8 +110,8 @@ class Form(BaseComponent):
         self.htmltemplate_form(bc.borderContainer(region='top', height='15em', splitter=True))
         center = bc.roundedGroupFrame(region='center',datapath='^#FORM.currentEditedArea',overflow='hidden')
         center.center.contentPane(overflow='hidden').joditEditor(value='^.html',nodeId='htmlEditor',
-                    disabled='^#FORM.currentEditedArea?=isNullOrBlank(#v)||#v=="dummy"',toolbar='standard',
-                    height='100%')
+                    readOnly='^#FORM.currentEditedArea?=isNullOrBlank(#v)||#v=="dummy"',toolbar='standard',
+                    contentStyles='html{height:100%} body{box-sizing:border-box}', height='100%')
         bottom = center.bottom
         bar = bottom.slotBar('picker_flib,5,atcPalette,*,editedArea,10,showBackground,5,zoomfactor,5',
                              _class='pbl_roundedGroupBottom')

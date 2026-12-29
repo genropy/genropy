@@ -1844,15 +1844,19 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
         editor.s.insertNode(editor.createInside.text(text));
         this.writeValue(editor);
     },
-    // A Genropy drag (a template variable from a tree) stops its dragstart, so neither
-    // Jodit nor the browser place it reliably: it is shown and inserted here.
-    isFieldDrag: function(editor, dataTransfer) {
-        if(editor.getReadOnly()){
-            return false;
+    // An attachment preview also carries Files, and its gallery row carries a whole HTML table.
+    dropKind: function(editor, dataTransfer) {
+        if(editor.getReadOnly() || !dataTransfer){
+            return;
         }
-        var types = Array.prototype.slice.call((dataTransfer && dataTransfer.types) || []);
-        return types.indexOf('dragsourceinfo') >= 0 && types.indexOf('text/plain') >= 0
-            && types.indexOf('text/html') < 0 && types.indexOf('Files') < 0;
+        var types = Array.prototype.slice.call(dataTransfer.types || []);
+        if(types.includes('gnr-image')){
+            return 'image';
+        }
+        if(types.includes('dragsourceinfo') && types.includes('text/plain')
+                && !types.includes('text/html') && !types.includes('Files')){
+            return 'field';
+        }
     },
     dropRange: function(editor, x, y) {
         var doc = editor.ed;
@@ -1963,7 +1967,7 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
         // with the iframe the empty area under the content belongs to <html>, not to the body
         var target = editor.o.iframe ? editor.ed : editor.editor;
         editor.e.on(target, 'dragover', function(evt){
-            if(!that.isFieldDrag(editor, evt.dataTransfer)){
+            if(!that.dropKind(editor, evt.dataTransfer)){
                 return;
             }
             evt.preventDefault();
@@ -1976,25 +1980,35 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
                 that.clearFieldDrop(editor);
             }
         }).on(target, 'drop', function(evt){
-            if(!that.isFieldDrag(editor, evt.dataTransfer)){
+            var kind = that.dropKind(editor, evt.dataTransfer);
+            if(!kind){
                 return;
             }
             evt.preventDefault();
             evt.stopPropagation();
             that.clearFieldDrop(editor);
             var range = that.dropRange(editor, evt.clientX, evt.clientY);
-            var text = that.dropText(range, evt.dataTransfer.getData('text/plain'));
-            var field = editor.createInside.text(text);
+            var node;
+            if(kind === 'image'){
+                var src = evt.dataTransfer.getData('gnr-image');
+                if(!src || !['http', 'https'].includes(parseURL(src).protocol)){
+                    return false;
+                }
+                node = editor.ed.createElement('img');
+                node.setAttribute('src', src);
+            }else{
+                node = editor.createInside.text(that.dropText(range, evt.dataTransfer.getData('text/plain')));
+            }
             editor._gnrUserEdit = true;
             editor.s.selectRange(range);
-            editor.s.insertNode(field);
-            // the <br> Jodit keeps in an empty block would push the field onto a second line
-            if(field.nextSibling && field.nextSibling.nodeName === 'BR' && !field.nextSibling.nextSibling){
-                field.nextSibling.remove();
+            editor.s.insertNode(node);
+            // the <br> Jodit keeps in an empty block would push the dropped node onto a second line
+            if(node.nextSibling && node.nextSibling.nodeName === 'BR' && !node.nextSibling.nextSibling){
+                node.nextSibling.remove();
             }
             that.writeValue(editor);
             return false;
-        });
+        }, {capture: true});
     },
     // What the limit plugin counts with countTextSpaces: editor.text is innerText,
     // which adds a newline between blocks that the plugin strips before comparing.

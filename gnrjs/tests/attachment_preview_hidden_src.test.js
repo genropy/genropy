@@ -120,3 +120,24 @@ test('an empty src clears every element and keeps the current page', () => {
     assert.equal(state['.$ext'], '');
     assert.deepEqual(sources(state), {document: '', image: '', video: ''});
 });
+
+test('gallery rows and image previews drag the original image URL', () => {
+    const source = readFileSync(ATTACHMANAGER_PY, 'utf8');
+    const context = createContext();
+    const preview = context.funcCreate(source.match(/connect_ondragstart="([^"]+)"/)[1]);
+    const gallery = context.funcCreate(source.match(/view_grid_onDrag_image="""([\s\S]*?)"""/)[1],
+                                       'dragValues,dragInfo');
+    const sourceNode = {attr: {_imageExtensions: readComponent().IMAGES_EXT}};
+    for (const fileurl of ['/attachments/photo.JPG', '/get/filepath?source_ext=png']) {
+        const drag = {gridrow: {rowdata: {fileurl}}};
+        gallery(drag, {sourceNode});
+        assert.equal(drag['gnr-image'], fileurl);
+        const data = {};
+        preview.call({getAttributeFromDatasource: name => name === 'src' && fileurl},
+                     {dataTransfer: {setData: (name, value) => { data[name] = value; }}});
+        assert.deepEqual(data, {'gnr-image': fileurl});
+    }
+    const document = {gridrow: {rowdata: {fileurl: '/get/filepath?source_ext=pdf'}}};
+    gallery(document, {sourceNode});
+    assert.equal(document['gnr-image'], undefined);
+});
