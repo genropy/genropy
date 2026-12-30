@@ -501,6 +501,16 @@ test('an emptied editor stores no plain text either', () => {
     assert.deepEqual(sourceNode.writes, [['value', null], ['.text', null]]);
 });
 
+test('text inserted without a key press is stored on change and on blur', () => {
+    for (const event of ['change', 'blur']) {
+        const {editor, sourceNode} = initializeEditor('');
+        editor.fire('input');
+        editor.value = '<p>dictated</p>';
+        editor.fire(event);
+        assert.deepEqual(sourceNode.writes, [['value', '<p>dictated</p>']]);
+    }
+});
+
 test('leaving the editor stores the plain text, typing in it does not', () => {
     const {editor, sourceNode} = initializeEditor('<p>a</p>', null, {textpath: '.text'});
     editor.fire('keydown');
