@@ -1819,7 +1819,7 @@ dojo.declare("gnr.widgets.joditEditor", gnr.widgets.baseExternalWidget, {
         editor._gnrReadOnly = options.readonly;
         this.setExternalWidget(sourceNode, editor);
         var markUserEdit = function(){ editor._gnrUserEdit = true; };
-        editor.e.on('keydown mousedown paste drop', markUserEdit)
+        editor.e.on('keydown mousedown input paste drop', markUserEdit)
                 .on(editor.container, 'mousedown keydown touchstart', markUserEdit)
                 .on('change', function(){ that.onEditorChange(editor); })
                 .on('blur', function(){ that.writeValue(editor, true); })
