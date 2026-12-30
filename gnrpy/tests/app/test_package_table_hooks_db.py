@@ -37,6 +37,10 @@ class Table(object):
     def config_db(self, pkg):
         tbl = pkg.table('ledger', pkey='id')
         tbl.column('id', size='22')
+        tbl.column('balance', dtype='L')
+
+    def adjusted(self, amount):
+        return amount
 
     @customizable
     def updateBalance(self, amount):
@@ -48,6 +52,9 @@ HOOK_TABLE = """from gnr.core.gnrdecorator import {decorator}
 
 
 class Table(object):
+    def adjusted(self, amount):
+        return self.adjusted_(amount) {operation}
+
     @{decorator}
     def updateBalance(self, amount, **kwargs):
         self.hook_calls.append('{pkg} %s' % kwargs.get('_original_result'))
@@ -68,7 +75,8 @@ class TestPackageTableHooks(BaseGnrTest):
         for pkg, decorator in cls.hooks:
             cls.writePackage(pkg, {
                 'model/_packages/%s/ledger.py' % cls.owner:
-                    HOOK_TABLE.format(decorator=decorator, pkg=pkg)})
+                    HOOK_TABLE.format(decorator=decorator, pkg=pkg,
+                                      operation='+ 10' if pkg == 'hookfirst' else '* 2')})
         InstanceMaker(cls.instance_name, base_path=cls.test_instance_path,
                       packages=[(pkg, cls.packages_path)
                                 for pkg in [cls.owner] + [p for p, _ in cls.hooks]],
@@ -108,3 +116,11 @@ class TestPackageTableHooks(BaseGnrTest):
         assert not hasattr(tbl, 'updateBalance_')
         assert len([k for k in dir(tbl) if k.startswith('updateBalance_oncalling_')]) == 1
         assert len([k for k in dir(tbl) if k.startswith('updateBalance_oncalled_')]) == 1
+
+    def test_two_overrides_survive_transfer_to_the_sql_table(self):
+        tbl = self.ledger()
+        tbl.db.model.check(applyChanges=True)
+        assert tbl.adjusted_(5) == 15
+        tbl.insert(dict(id='row', balance=tbl.adjusted(5)))
+        tbl.db.commit()
+        assert tbl.readColumns(pkey='row', columns='$balance') == 30
