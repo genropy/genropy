@@ -66,6 +66,7 @@ dependencies = [
 	     ]
 
 [project.optional-dependencies]
+genro-bag = ["genro-bag>=0.34.0,<0.35"]
 pgsql = [
   "psycopg2-binary",
   "psycopg"

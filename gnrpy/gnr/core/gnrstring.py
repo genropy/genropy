@@ -31,6 +31,7 @@ import math
 import unicodedata
 from decimal import Decimal
 from string import Template
+from xml.sax.saxutils import escape as xml_escape
 from gnr.utils.fonts import string_width as _font_string_width
 
 import unidecode
@@ -42,6 +43,25 @@ from gnr.core.gnrlocale import localize, parselocal
 CONDITIONAL_PATTERN = re.compile("\\${([^}]*)}",flags=re.S)
 FLATTENER = re.compile(r'\W+')
 NARROW_CHARACTERS = ["i", "I","l","t", ",", ".", " ","!", "1","[", "]", "-", ";", ":","?","f","j","'","(",")","{","}","|"]
+
+TEMPLATE_PLACEHOLDER = re.compile(r'\{([A-Za-z_][A-Za-z0-9_]*)\}')
+XML_QUOTE_ENTITIES = {'"': '&quot;', "'": '&apos;'}
+
+def expandTemplate(source, template_kwargs):
+    unresolved = set()
+
+    def replace(match):
+        key = match.group(1)
+        if key in template_kwargs:
+            return xml_escape(str(template_kwargs[key]), XML_QUOTE_ENTITIES)
+        if not key.startswith('GNR_'):
+            unresolved.add(key)
+        return match.group(0)
+
+    result = TEMPLATE_PLACEHOLDER.sub(replace, source)
+    if unresolved:
+        logger.warning("Unresolved template placeholders left as is: %s", ', '.join(sorted(unresolved)))
+    return result
 
 class BagTemplate(Template):
     idpattern = r'[_a-z\@][_a-z0-9\.\@^]*'
