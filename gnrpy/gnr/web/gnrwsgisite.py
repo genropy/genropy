@@ -43,6 +43,7 @@ from gnr.web import logger
 from gnr.web.gnrmanual import ManualCache
 from gnr.web.gnrshutdown import SHUTDOWN_KEY, shutdown_notice
 from gnr.web.gnrwebapp import GnrWsgiWebApp
+from gnr.web.gnrbagtransport import PARAMETER_SUFFIX, decode_parameter, transport_format
 from gnr.web.gnrwebpage import GnrUnsupportedBrowserException
 from gnr.web.gnrwebreqresp import GnrWebRequest
 from gnr.web.gnrwsgisite_proxy.gnrresourceloader import ResourceLoader
@@ -2344,12 +2345,19 @@ class GnrWsgiSite(object):
         :param kwargs: the kw arguments
         """
         catalog = self.gnrapp.catalog
+        use_tytx = transport_format(self.gnrapp) == 'tytx'
         result = dict()
         for k, v in list(kwargs.items()):
             k = k.strip()
             if isinstance(v, (bytes,str)):
                 try:
-                    v = catalog.fromTypedText(v)
+                    if use_tytx and isinstance(v, str) and v.endswith('::RPC'):
+                        # Keep callable references as names; normal RPC dispatch authorizes them.
+                        v = v[:-5]
+                    elif use_tytx and isinstance(v, str) and v.endswith(PARAMETER_SUFFIX):
+                        v = decode_parameter(v, self.gnrapp)
+                    else:
+                        v = catalog.fromTypedText(v)
                     result[k] = v
                 except Exception as e:
                     raise

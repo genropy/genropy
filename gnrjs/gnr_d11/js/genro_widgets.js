@@ -3383,7 +3383,7 @@ dojo.declare("gnr.widgets.FloatingPane", gnr.widgets.baseDojo, {
         }     
     },
     mixin_onShowing:function(){
-        if(this.sourceNode.attr.autoSize!==false &&(this.sourceNode.attr._lazyBuild || this.sourceNode._value._nodes.length==0)){
+        if(this.sourceNode.attr.autoSize!==false &&(this.sourceNode.attr._lazyBuild || this.sourceNode._value.getNodes().length==0)){
             var domNode = this.domNode;
             var oldwidth = domNode.style.width;
             var oldleft = domNode.style.left;
@@ -3737,7 +3737,7 @@ dojo.declare("gnr.widgets.Menu", gnr.widgets.baseDojo, {
         this.ctxTargetSourceNode = ctxSourceNode;
         if (sourceNode) {
             var resolver = sourceNode.getResolver();
-            if (resolver && resolver.expired()) {
+            if (resolver && resolver.expired) {
                 var optkwargs = {};
                 if(sourceNode.attr.onOpeningMenu){
                     let extraOptKwargs = funcApply(sourceNode.attr.onOpeningMenu,{evt:e},sourceNode) || {};
@@ -3828,7 +3828,7 @@ dojo.declare("gnr.widgets.Menu", gnr.widgets.baseDojo, {
         var sourceNode = this.focusedChild.popup.sourceNode;
         if (sourceNode) {
             var resolver = sourceNode.getResolver();
-            if (resolver && resolver.expired()) {
+            if (resolver && resolver.expired) {
                 var result = sourceNode.getValue('notrigger');
                 if (result instanceof gnr.GnrBag) {
                     var menubag = new gnr.GnrDomSource();

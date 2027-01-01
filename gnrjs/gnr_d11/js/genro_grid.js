@@ -1258,7 +1258,7 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
                 if(!rows || rows.len()==0){
                     return;
                 }
-                rows._nodes.forEach(function(n){
+                rows.getNodes().forEach(function(n){
                     let r = getEditedRow(n);
                     let label = '#id';
                     if(grid.rowIdentity(r)){
@@ -1747,7 +1747,7 @@ dojo.declare("gnr.widgets.DojoGrid", gnr.widgets.baseDojo, {
                 attributes[attr] = newvalue;
             }
         }
-        bagnode.setAttr(attributes);
+        bagnode.setAttr(attributes,true,false,false);
     },
 
 
@@ -2747,9 +2747,6 @@ dojo.declare("gnr.widgets.VirtualGrid", gnr.widgets.DojoGrid, {
         }
         var cell = this.layout.cells[sortInfo - 1];
         var sortedBy = cell.field + ':' + order;
-        if ((cell.dtype == 'A') || ( cell.dtype == 'T')) {
-            sortedBy = sortedBy + '*';
-        }
         var path = this.sourceNode.attrDatapath('sortedBy');
         genro._data.setItem(path, sortedBy);
 
@@ -3351,9 +3348,6 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
         } else {
             sortedBy = '#a.' + cell.field + ':' + order;
         }
-        if ((cell.dtype == 'A') || ( cell.dtype == 'T')) {
-            sortedBy = sortedBy + '*';
-        }
         if (!this.sourceNode.attr.sortedBy) {
             this.setSortedBy(sortedBy);
         } else {
@@ -3445,7 +3439,9 @@ dojo.declare("gnr.widgets.VirtualStaticGrid", gnr.widgets.DojoGrid, {
         if (this.datamode == 'bag') {
             editnode.getValue().setItem(inFieldIndex, inValue);
         } else {
-            editnode.setAttr(inFieldIndex, inValue);
+            var attributes = {};
+            attributes[inFieldIndex] = inValue;
+            editnode.setAttr(attributes,true,true,false);
         }
     },
 
@@ -5680,7 +5676,7 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
         var headerTable = dojo.query('table',this.viewsHeaderNode)[0];
         const totalWidth =headerTable? headerTable.clientWidth:0;
 
-        cells._nodes.forEach(function(n,idx){
+        cells.getNodes().forEach(function(n,idx){
             if((n.attr.hidden && (n.attr.hidden===true || sourceNode.getRelativeData(n.attr.hidden))) || !genro.dom.isVisible(headerList[idx])){
                 cells.popNode(n.label);
                 return;
@@ -5704,7 +5700,7 @@ dojo.declare("gnr.widgets.NewIncludedView", gnr.widgets.IncludedView, {
         var cells = struct.getItem('#0.#0');
         var sourceNode = this.sourceNode;
         var headerList = dojo.query('th',this.viewsHeaderNode);
-        var visibleColumns = cells._nodes.map(function(n,idx){
+        var visibleColumns = cells.getNodes().map(function(n,idx){
             if(n.attr.calculated){
                 return;
             }

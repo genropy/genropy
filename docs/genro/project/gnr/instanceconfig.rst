@@ -196,6 +196,16 @@ Tags
       such as ``disabled``, keeps the original XHR transport; see
       ``docs/development/dojo-xhr-patch.md``.
 
+    Bag switches, all off by default; see ``docs/development/standalone-bags.md``:
+
+    * ``<bag implementation="genro-bag"/>``: use the Python classes of the ``genro-bag``
+      library. ``import gnr`` reads this switch from the file, before ``GnrApp`` exists;
+      it is the only switch that ``GnrApp.experimentalValue`` does not read.
+    * ``<bag_js implementation="genro-bag-js-mixin"/>``: use the JavaScript classes of the
+      ``genro-bag`` library.
+    * ``<bag_transport format="tytx"/>``: send the RPC Bags as TYTX JSON instead of XML.
+      It needs the two switches above and ``dojo_xhr_patch="fetch"``.
+
     ``<db>`` switches:
 
     * ``next_sql_compiler``: compile the queries with ``SqlQueryCompilerNext`` of
