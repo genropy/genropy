@@ -20,3 +20,13 @@ jobs:
         with:
           node-version: '22'
       - run: node --test gnrjs/tests/*.test.js
+      - name: Test standalone Bag compatibility mode
+        run: node --test gnrjs/tests/*.test.js
+        env:
+          GNR_JS_BAG: genro-bag-js-mixin
+      - name: Rebuild the standalone Bag bundle and compare it with the committed file
+        working-directory: gnrjs/bag_bundle
+        run: |
+          npm ci
+          npm run build
+          git diff --exit-code -- ../gnr_d11/js/genro_bagjs_bundle.js
