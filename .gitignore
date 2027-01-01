@@ -61,3 +61,6 @@ gnrpy/tests/core/tmp_*/
 # The roadmap is documentation and stays.
 .phased/*
 !.phased/roadmap.md
+
+# Packages of the genro-bag bundle build
+/gnrjs/bag_bundle/node_modules/

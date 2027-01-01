@@ -24,7 +24,7 @@ function confirmLogin({pathname = '/', store = 'demo', base = '/', home = base,
         getValue: () => ({walk() {}})
     };
     const context = vm.createContext({
-        URL, window: {location}, dijit: {}, gnr: {GnrBag: Object},
+        URL, window: {location}, dijit: {}, gnr: {GnrBag: Object, GnrBagResolver: Object},
         objectPop: (obj, key) => delete obj[key],
         dojo: {require() {}, version: {major: 1, minor: 1}, declare(name, parent, methods) {
             if (name === 'gnr.GenroClient') {

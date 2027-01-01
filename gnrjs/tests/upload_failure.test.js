@@ -40,7 +40,7 @@ function createPage() {
     };
     vm.createContext(context);
     const sourceDir = process.env.GNR_JS_SOURCE || path.join(__dirname, '../gnr_d11/js');
-    for (const filename of ['gnrlang.js', 'genro_rpc.js']) {
+    for (const filename of ['gnrlang.js', 'gnrbag.js', 'genro_rpc.js']) {
         vm.runInContext(readFileSync(path.join(sourceDir, filename), 'utf8'), context, {filename});
     }
     context._T = str => str;
